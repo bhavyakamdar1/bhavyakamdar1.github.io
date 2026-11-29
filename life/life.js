@@ -66,7 +66,7 @@
   function guessFoodType(c) { c = String(c || '').toLowerCase(); for (var i = 0; i < FT_KEYS.length; i++) if (FT_KEYS[i][1].some(function (k) { return c.indexOf(k) >= 0; })) return FT_KEYS[i][0]; return 'Other'; }
 
   // k = key in the app, h = header in the Google Sheet / Excel, t = type (n number, date), o = dropdown options
-  var STARS = ['★', '★★', '★★★', '★★★★', '★★★★★'];
+  var STARS = ['★', '★★', '★★★'];
   var BOOK_DAY = '2031-10-08';   // the new edition of the book
   var F = {
     movies: [
@@ -474,19 +474,19 @@
     var ed = editing.diary && db.diary.find(function (r) { return r.id === editing.diary; }) || {};
     var form = '<form id="f-diary" class="form card">' + F.diary.map(function (f) { return fieldHTML('diary', f, ed); }).join('') +
       '<div class="row wide"><button class="btn" type="submit">' + (ed.id ? 'Save changes' : 'Save entry') + '</button>' + (ed.id ? '<button class="btn alt" type="button" id="cancel-diary">Cancel</button>' : '') + '</div></form>' + datalists('diary');
-    var left = Math.max(0, daysBetween(today(), BOOK_DAY)), streak = diaryStreak(), short = db.diary.filter(function (r) { return starN(r) >= 4; }).length;
-    var tiles = [['Entries', db.diary.length, diaryDone(today()) ? 'today is written' : 'today is not written yet'], ['Streak', streak + (streak === 1 ? ' day' : ' days'), 'in a row'], ['Shortlist', short, '4 and 5 star entries'], ['Days to the book', left, fmtD(BOOK_DAY)]]
+    var left = Math.max(0, daysBetween(today(), BOOK_DAY)), streak = diaryStreak(), short = db.diary.filter(function (r) { return starN(r) >= 3; }).length;
+    var tiles = [['Entries', db.diary.length, diaryDone(today()) ? 'today is written' : 'today is not written yet'], ['Streak', streak + (streak === 1 ? ' day' : ' days'), 'in a row'], ['Shortlist', short, '3 star entries'], ['Days to the book', left, fmtD(BOOK_DAY)]]
       .map(function (t) { return '<div class="card tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
     var md = today().slice(5), same = db.diary.filter(function (r) { return r.date.slice(5) === md && r.date < today(); }).sort(function (a, b) { return a.date.localeCompare(b.date); });
     var otd = same.length ? '<div class="card"><h3>On this day</h3>' + same.map(function (r) { return '<div class="insight"><b>' + esc(r.date.slice(0, 4)) + '</b> ' + esc(r.stars || '') + ' ' + esc(r.line) + '</div>'; }).join('') + '</div>' : '';
     var themes = uniq(db.diary.map(function (r) { return r.theme; })), minS = ui.dyMin || 0, th = ui.dyTheme || '';
     var tools = '<div class="bar-tools row"><input type="search" id="q-diary" placeholder="Search…" value="' + esc(search.diary || '') + '">' +
-      '<select id="dy-min"><option value="0">All ratings</option>' + [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (minS === n ? ' selected' : '') + '>' + n + '★ and above</option>'; }).join('') + '</select>' +
+      '<select id="dy-min"><option value="0">All ratings</option>' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + (minS === n ? ' selected' : '') + '>' + (n === 3 ? '3★ only' : n + '★ and above') + '</option>'; }).join('') + '</select>' +
       '<select id="dy-theme"><option value="">All themes</option>' + themes.map(function (t) { return '<option' + (t === th ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div>';
     var rows = filterRows('diary', byDateDesc(db.diary)).filter(function (r) { return starN(r) >= minS && (!th || r.theme === th); }), total = rows.length; if (!showAll.diary) rows = rows.slice(0, 60);
     var list = rows.length ? rows.map(diaryCard).join('') + (total > rows.length ? '<p><button class="ghost" id="more-diary">Show all ' + total + '</button></p>' : '') : '<p class="empty">No entries match. One amazing thing a day is all it takes.</p>';
     return '<h2 class="h">Daily Diary <span class="muted small">one amazing thing a day</span></h2><div class="grid tiles">' + tiles + '</div>' + form + otd + tools +
-      '<div class="row" style="margin-bottom:12px"><button class="ghost" id="dy-exp">Download all (.md)</button><button class="ghost" id="dy-short">Download shortlist, 4★ and up (.md)</button></div>' + list;
+      '<div class="row" style="margin-bottom:12px"><button class="ghost" id="dy-exp">Download all (.md)</button><button class="ghost" id="dy-short">Download shortlist, 3★ (.md)</button></div>' + list;
   }
   function bindDiary() {
     var form = $('#f-diary');
@@ -504,7 +504,7 @@
     $('#dy-min').onchange = function (e) { ui.dyMin = +e.target.value; render(); };
     $('#dy-theme').onchange = function (e) { ui.dyTheme = e.target.value; render(); };
     $('#dy-exp').onclick = function () { download('daily-diary-' + today() + '.md', diaryMd(db.diary), 'text/markdown'); };
-    $('#dy-short').onclick = function () { download('diary-shortlist-' + today() + '.md', diaryMd(db.diary.filter(function (r) { return starN(r) >= 4; })), 'text/markdown'); };
+    $('#dy-short').onclick = function () { download('diary-shortlist-' + today() + '.md', diaryMd(db.diary.filter(function (r) { return starN(r) >= 3; })), 'text/markdown'); };
     bindSearch('diary');
     $('#view').onclick = async function (e) {
       var ed = e.target.dataset.edit, del = e.target.dataset.del;
