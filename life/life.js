@@ -97,7 +97,7 @@
   };
   // extra columns kept in the sheet but not edited by hand
   var X = {
-    food: [{ k: 'source', h: 'Amount Source' }, { k: 'basis', h: 'Estimate Basis' }, { k: 'confidence', h: 'Confidence' }, { k: 'splitBasis', h: 'Split Basis' },
+    food: [{ k: 'source', h: 'Amount Source' }, { k: 'splitBasis', h: 'Split Basis' },
       { k: 'entryId', h: 'Entry ID' }, { k: 'entryTotal', h: 'Entry Total (Final)', t: 'n' }, { k: 'items', h: 'Items in Entry', t: 'n' }, { k: 'visitId', h: 'Visit ID' }],
     visits: [{ k: 'people', h: 'People' }],
     payments: [{ k: 'legacyType', h: 'Linked Type', ro: 1 }, { k: 'legacyId', h: 'Linked ID', ro: 1 }]   // read once to carry an earlier layout over, never written
@@ -358,7 +358,7 @@
     var rows = filterRows('food', byDateDesc(db.food)), total = rows.length; if (!showAll.food) rows = rows.slice(0, 200);
     var table = rows.length ? '<div class="tbl card"><table><thead><tr><th>Date</th><th>Place</th><th>Category</th><th>Sub-Category</th><th>Type</th><th>Amount</th><th>Occasion</th><th>Visit</th><th></th></tr></thead><tbody>' +
       rows.map(function (r) {
-        var flag = /estimated|your note/i.test(r.source || '') ? '<span class="badge est" title="' + esc(r.basis || r.source) + '">est.</span>' : (/split/i.test(r.source || '') ? '<span class="badge" title="' + esc(r.splitBasis || r.source) + '">split</span>' : '');
+        var flag = /split/i.test(r.source || '') ? '<span class="badge" title="' + esc(r.splitBasis || r.source) + '">split</span>' : '';
         return '<tr><td class="nw">' + esc(fmtD(r.date)) + '</td><td>' + esc(r.place) + '</td><td>' + esc(r.category) + '</td><td>' + esc(r.subcategory) + '</td><td>' + esc(r.foodType) + '</td><td class="n">' + (r.amount === '' ? '' : amt(num(r.amount))) + ' ' + flag + '</td><td>' + esc(r.occasion) + '</td><td>' + visitChip(r.visitId) + '</td><td class="act"><button class="link" data-edit="' + r.id + '">Edit</button><button class="link del" data-del="' + r.id + '">Delete</button></td></tr>';
       }).join('') + '</tbody></table></div>' + (total > rows.length ? '<p><button class="ghost" id="more-food">Show all ' + total + '</button></p>' : '')
       : '<p class="empty">Nothing here yet. Add a meal above or load your workbook from the Data tab.</p>';
@@ -393,7 +393,7 @@
         items.forEach(function (i, idx) {
           var a = i.price !== '' ? num(i.price) : (++bi === blanks.length ? round2(each + left) : each);
           db.food.push({ id: uid(), date: fd.get('date') || today(), amount: a, foodType: i.foodType, category: i.category, subcategory: i.subcategory, place: (fd.get('place') || '').trim(), occasion: (fd.get('occasion') || '').trim(),
-            source: items.length > 1 ? how : 'Recorded', basis: '', confidence: '', splitBasis: items.length > 1 && !priced.length ? 'Split equally (no item prices entered)' : '', entryId: eid, entryTotal: '', items: items.length, visitId: fd.get('visitId') || '' });
+            source: items.length > 1 ? how : 'Recorded', splitBasis: items.length > 1 && !priced.length ? 'Split equally (no item prices entered)' : '', entryId: eid, entryTotal: '', items: items.length, visitId: fd.get('visitId') || '' });
         });
         await save(); render();
       });
@@ -666,7 +666,7 @@
     var ents = entries(), mealsNow = ents.filter(function (e) { return mkey(e.date) === now; });
     var moviesYear = db.movies.filter(function (r) { return String(r.date).slice(0, 4) === year; });
     var theatre = moviesYear.filter(function (r) { return r.where === 'Theatre'; }).length;
-    var due = dueList(), estShare = (function () { var t = 0, e = 0; db.food.forEach(function (r) { var a = num(r.amount); t += a; if (/estimated|your note/i.test(r.source || '')) e += a; }); return t ? Math.round(e / t * 100) : 0; })();
+    var due = dueList();
     var tiles = [
       ['Food eaten, ' + mlabel(now), money(spendNow), delta == null ? mealsNow.length + ' meals' : '<span class="' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '▲' : '▼') + ' ' + Math.abs(delta) + '% vs ' + mlabel(prev) + '</span>'],
       ['Per meal, ' + mlabel(now), mealsNow.length ? money(spendNow / mealsNow.length) : '-', mealsNow.length + ' meals this month'],
@@ -693,7 +693,7 @@
       '<div class="card"><h3>Food eaten (value), last 12 months</h3>' + bars(months.map(function (m) { return { l: mlabel(m), v: fm[m] || 0 }; }), short) + '</div>' +
       '<div class="card"><h3>Watched, last 12 months</h3>' + bars(months.map(function (m) { return { l: mlabel(m), v: db.movies.filter(function (r) { return mkey(r.date) === m; }).length }; })) + '</div>' +
       '<div class="card"><h3>Food eaten (value) by weekday</h3>' + bars(dow, short) + '</div>' +
-      '<div class="card"><h3>Insights</h3><div class="grid" style="gap:8px">' + ins + (estShare ? '<div class="insight">' + estShare + '% of your food value is estimated, not recorded.</div>' : '') + '</div></div>' +
+      '<div class="card"><h3>Insights</h3><div class="grid" style="gap:8px">' + ins + '</div></div>' +
       '<div class="card"><h3>Payments, ' + mlabel(now) + '</h3>' + spendCard + '</div>' +
       '<div class="card"><h3>Food value by type</h3>' + list(types, 'No food entries yet.') + '</div>' +
       '<div class="card"><h3>Most-eaten categories</h3>' + list(cats, 'No food entries yet.') + '</div>' +
@@ -874,8 +874,7 @@
       if (wantList && !fr.length) return '<div class="ans"><strong>Nothing logged' + esc(scope) + '.</strong></div>';
       if (wantList) return ansCard(fr.length + ' items' + esc(scope), byDateDesc(fr).map(function (r) { return [r.category + (r.subcategory ? ' (' + r.subcategory + ')' : '') + (r.place ? ' · ' + r.place : ''), fmtD(r.date) + ' · ' + amt(num(r.amount))]; }), raw);
       if (wantCount && !wantSpend) return '<div class="ans"><strong>' + nEnt + ' meal' + (nEnt === 1 ? '' : 's') + ', ' + fr.length + ' item' + (fr.length === 1 ? '' : 's') + '</strong><p class="muted small">' + (lab ? esc(lab) : 'all food') + esc(scope) + '</p></div>';
-      var estPart = fr.filter(function (r) { return /estimated|your note/i.test(r.source || ''); }).reduce(function (a, r) { return a + num(r.amount); }, 0);
-      return '<div class="ans"><strong>' + esc(amt(tot)) + '</strong><p>' + (lab ? esc(lab) : 'Food eaten (value)') + esc(scope) + ': ' + fr.length + ' item' + (fr.length === 1 ? '' : 's') + ' in ' + nEnt + ' meal' + (nEnt === 1 ? '' : 's') + (nEnt ? ', ' + esc(amt(tot / nEnt)) + ' per meal' : '') + '.</p>' + (estPart ? '<p class="muted small">' + esc(amt(estPart)) + ' of this is estimated.</p>' : '') + '</div>';
+      return '<div class="ans"><strong>' + esc(amt(tot)) + '</strong><p>' + (lab ? esc(lab) : 'Food eaten (value)') + esc(scope) + ': ' + fr.length + ' item' + (fr.length === 1 ? '' : 's') + ' in ' + nEnt + ' meal' + (nEnt === 1 ? '' : 's') + (nEnt ? ', ' + esc(amt(tot / nEnt)) + ' per meal' : '') + '.</p>' + '</div>';
     }
     return unknown(raw);
   }
