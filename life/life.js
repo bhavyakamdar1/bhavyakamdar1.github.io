@@ -635,7 +635,7 @@
     var sp = spendParts(now + '-01', ymd(new Date(+now.slice(0, 4), +now.slice(5), 0)));
     var spendCard = list([['My spend (' + mlabel(now) + ')', money(sp.mine)], ['  Movies', money(sp.movies)], ['  Others', money(sp.others)], ['Mom', money(sp.mom)], ['Dad', money(sp.dad)], ['Others (not mine)', money(sp.othersFor)]], 'No spending yet.');
     var ins = (diaryDone(today()) ? '' : '<div class="insight">No diary entry for today yet. What was the one amazing thing?</div>') + insights().map(function (t) { return '<div class="insight">' + esc(t) + '</div>'; }).join('') || '<p class="empty">Add more entries and insights will show up here.</p>';
-    var chips = ['How much did I spend on coffee this year?', 'How many movies did I watch in 2025?', 'Which friend have I not met the longest?', 'What are my top places?', 'When did I last watch a Superhero movie?'];
+    var chips = ['How much did I spend on coffee this year?', 'How many movies did I watch in 2025?', 'Which friend have I not met the longest?', 'What are my top places?', 'Total payments made in November 2026', 'When did I last watch a Superhero movie?'];
     var ask = '<div class="card ask"><h3>Ask your data</h3><form id="f-ask" class="row"><input id="ask-q" placeholder="e.g. how much did I spend at La Shanti in 2025?" autocomplete="off"><button class="btn" type="submit">Ask</button></form>' +
       '<div class="chips">' + chips.map(function (c) { return '<button type="button" class="chip" data-q="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div><div id="ask-out" class="ask-out">' + askLog + '</div></div>';
     return ask + '<div class="grid tiles">' + tiles + '</div><div class="grid cols">' +
@@ -720,7 +720,7 @@
     return html + '</div>';
   }
   function unknown(q) {
-    return '<div class="ans"><strong>I can’t answer that one here.</strong><p class="muted small">I handle spend, counts, last-met, top lists and “what did I eat/watch”. For anything open-ended, ask Claude about your sheet.</p><button type="button" class="ghost" id="copy-claude" data-q="' + esc(q) + '">Copy question for Claude</button></div>';
+    return '<div class="ans"><strong>I can’t answer that one here.</strong><p class="muted small">I handle spend, payments, counts, last-met, top lists and “what did I eat/watch”. For anything open-ended, ask Claude about your sheet.</p><button type="button" class="ghost" id="copy-claude" data-q="' + esc(q) + '">Copy question for Claude</button></div>';
   }
   function answer(raw) {
     var q = normQ(raw), rg = parseRange(q), scope = rg ? ' in ' + rg.label : '';
@@ -751,6 +751,25 @@
     if (wantSpend && /\b(movie|movies|cinema|film|films)\b/.test(q) && !fMovie) {
       var mp = db.payments.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Movies' && inRange(p.date, rg); });
       return ansCard(amt(sumBy(mp, function (p) { return num(p.total); })) + ' of your spend on movies' + esc(scope), mp.sort(function (a, b) { return b.date.localeCompare(a.date); }).map(function (p) { return [payTarget(p) || p.payee || 'Payment', fmtD(p.date) + ' · ' + amt(num(p.total))]; }), raw);
+    }
+    // ----- payments: totals, who it was for, payees, biggest, latest, counts -----
+    var PAYSTOP = /^(total|made|payment|payments|spend|spent|paid|much|many|money|november|december|january|february|march|april|june|july|august|september|october|this|last|year|month|week|what|which|when|where|have|show|list|expense|expenses|mine|mom|dad|others|other|movie|movies|food|average|biggest|largest|highest|latest|recent|time|times|from|with|that|about|there|were|made)$/;
+    var qWords = q.split(' ').filter(function (x) { return x && !PAYSTOP.test(x); }), payees = uniq(db.payments.map(function (x) { return x.payee; }));
+    var payeeHit = payees.filter(function (n) { return hasTerm(q, n) || String(n).toLowerCase().split(/[^a-z0-9]+/).some(function (w) { return w.length >= 3 && !PAYSTOP.test(w) && qWords.some(function (x) { return x.length >= 3 && (x === w || (x.length >= 4 && w.indexOf(x) === 0)); }); }); });
+    var payWords = /\b(payments?|payees?|expenses?|reimburse|reimbursed|my spend|total spend|paid to|paid|pay to|paid out)\b/.test(q);
+    if (db.payments.length && (payWords || (payeeHit.length && wantSpend && !fPlace && !fCat && !fSub && !fType && !movieWords))) {
+      var forW = /\b(mom|dad)\b/.test(q) ? (/\bmom\b/.test(q) ? 'Mom' : 'Dad') : /\b(for|on) others\b|\bothers'? (payments?|expenses?)\b/.test(q) ? 'Others' : (/\b(my|mine|i paid|i have paid|did i pay)\b/.test(q) ? 'Mine' : '');
+      var pRows = db.payments.filter(function (x) { return inRange(x.date, rg) && (!forW || x['for'] === forW) && (!payeeHit.length || payeeHit.indexOf(x.payee) >= 0) && (!/\bmovies?\b/.test(q) || x.linkBy === 'Movies'); });
+      var pTot = sumBy(pRows, function (x) { return num(x.total); }), pLab = (forW ? (forW === 'Mine' ? 'your own' : 'for ' + forW) + ' ' : '') + 'payments' + (payeeHit.length ? ' to ' + payeeHit.join(', ') : '');
+      var pList = function (a) { return a.slice().sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }).map(function (x) { return [(x.payee || 'Payment') + ' · ' + x['for'], fmtD(x.date) + ' · ' + amt(num(x.total))]; }); };
+      if (!pRows.length) return '<div class="ans">No payments match' + esc(scope) + '.</div>';
+      if (wantLast) { var lp = pList(pRows)[0]; return '<div class="ans"><strong>' + esc(lp[0]) + '</strong><p>' + esc(lp[1]) + '</p></div>'; }
+      if (wantCount) return '<div class="ans"><strong>' + pRows.length + ' ' + esc(pLab.replace(/payments/, pRows.length === 1 ? 'payment' : 'payments')) + '</strong><p class="muted small">' + esc(amt(pTot)) + ' in total' + esc(scope) + '</p></div>';
+      if (wantAvg) return '<div class="ans"><strong>' + esc(amt(pTot / pRows.length)) + ' per payment</strong><p class="muted small">across ' + pRows.length + ' ' + esc(pLab) + esc(scope) + '</p></div>';
+      if (wantTop && /\b(payees?|who|whom|where|shops?|places?)\b/.test(q)) return ansCard('Top payees' + esc(scope), top(tally(pRows, function (x) { return x.payee || 'Unnamed'; }, function (x) { return num(x.total); }), 10).map(function (t) { return [t.k, amt(t.v) + ' · ' + pl(t.n, 'payment')]; }), raw);
+      if (wantTop) return ansCard('Biggest ' + esc(pLab) + esc(scope), pRows.slice().sort(function (x, y) { return num(y.total) - num(x.total); }).map(function (x) { return [(x.payee || 'Payment') + ' · ' + x['for'], fmtD(x.date) + ' · ' + amt(num(x.total))]; }), raw);
+      var split = forW || payeeHit.length ? [] : ['Mine', 'Mom', 'Dad', 'Others'].map(function (w) { var a = pRows.filter(function (x) { return x['for'] === w; }); return a.length ? [w, amt(sumBy(a, function (x) { return num(x.total); })) + ' · ' + pl(a.length, 'payment')] : null; }).filter(Boolean);
+      return ansCard(amt(pTot) + ' in ' + esc(pLab) + esc(scope) + ' (' + pRows.length + ')', split.concat(pList(pRows).slice(0, split.length ? 6 : 10)), raw);
     }
     // ----- friends -----
     if (socialWords && !(movieWords && !fName) && !(foodWords && !fName && !/friend|meet|met|overdue|due/.test(q))) {
