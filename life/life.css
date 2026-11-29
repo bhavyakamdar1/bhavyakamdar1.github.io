@@ -103,13 +103,11 @@ code { background: var(--off); padding: 1px 5px; border-radius: 4px; font-size: 
   .top { flex-wrap: wrap; } .tabs { order: 3; flex-basis: 100%; }
 }
 
-/* visits & payments */
+/* payments */
 .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; }
 @media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 .day { margin: 14px 0 6px; font-family: var(--head); font-size: 13px; color: var(--muted); }
 .day:first-child { margin-top: 0; }
-.visit { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
-.visit:hover, .visit[aria-pressed="true"] { border-color: var(--olive); background: var(--off); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--off); color: var(--muted); font-family: inherit; }
 .chip.id { border-color: var(--olive); color: var(--olive-d); font-variant-numeric: tabular-nums; }
