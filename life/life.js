@@ -95,7 +95,7 @@
     ],
     payments: [
       { k: 'date', h: 'Date' }, { k: 'payee', h: 'Payee' }, { k: 'total', h: 'Total Spend', t: 'n' }, { k: 'for', h: 'For' }, { k: 'linkBy', h: 'Linked By' },
-      { k: 'movieId', h: 'Movie ID' }, { k: 'foodId', h: 'Food ID' }, { k: 'notes', h: 'Notes' }
+      { k: 'movieId', h: 'Movie ID' }, { k: 'notes', h: 'Notes' }
     ],
   };
   // extra columns kept in the sheet but not edited by hand
@@ -513,76 +513,70 @@
     };
   }
 
-  // ----- Payments: Total Spend, whose expense it is, and the links (Movie ID, Food ID) -----
+  // ----- Payments: Total Spend, whose expense it is, and the links (Movie ID) -----
   function minePaid(p) { return p['for'] === 'Mine' ? num(p.total) : 0; }   // money you actually paid; Food rows (value eaten) are tracked separately and never added in
   function migratePayment(p) {   // carry over the earlier layout (Linked Type + Linked ID)
     var lt = p.legacyType || p.linkType, li = p.legacyId || p.linkId;
     if (lt && !p.linkBy) p.linkBy = lt;
     if (li && lt === 'Movies' && !p.movieId) p.movieId = li;
-    if (li && lt === 'Food' && !p.foodId) p.foodId = li;
     p.legacyType = ''; p.legacyId = ''; return p;
   }
   function payTarget(p) {
     if (p.linkBy === 'Movies') { var m = db.movies.filter(function (x) { return x.id === p.movieId; })[0]; return m ? m.name : (p.movieId ? p.movieId : ''); }
-    if (p.linkBy === 'Food') { var e = entries().filter(function (x) { return x.id === p.foodId; })[0]; return e ? (e.place || e.rows[0].category) + ' · ' + fmtD(e.date) : (p.foodId ? p.foodId : ''); }
     return '';
   }
   function payWarnings(p) {
     var w = [];
-    if (p['for'] === 'Mine' && p.linkBy === 'Food') { if (!p.foodId) w.push('No Food ID'); else if (!entries().some(function (e) { return e.id === p.foodId; })) w.push('Meal not found in Food'); }
     if (p['for'] === 'Mine' && p.linkBy === 'Movies') { if (!p.movieId) w.push('No Movie ID'); else if (!db.movies.some(function (m) { return m.id === p.movieId; })) w.push('Movie not found'); }
     return w;
   }
   function spendParts(from, to) {
     var rg = from ? { from: from, to: to } : null;
     var pays = db.payments.filter(function (p) { return inRange(p.date, rg); });
-    var food = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Food'; }), function (p) { return num(p.total); });
     var mov = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Movies'; }), function (p) { return num(p.total); });
-    var oth = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Others'; }), function (p) { return num(p.total); });
+    var oth = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy !== 'Movies'; }), function (p) { return num(p.total); });   // anything not tied to a movie, old Food-linked rows included
     var who = function (w) { return sumBy(pays.filter(function (p) { return p['for'] === w; }), function (p) { return num(p.total); }); };
-    return { food: food, movies: mov, others: oth, mine: food + mov + oth, mom: who('Mom'), dad: who('Dad'), othersFor: who('Others'), payTotal: sumBy(pays, function (p) { return num(p.total); }) };
+    return { food: food, movies: mov, others: oth, mine: mov + oth, mom: who('Mom'), dad: who('Dad'), othersFor: who('Others'), payTotal: sumBy(pays, function (p) { return num(p.total); }) };
   }
   function paymentsHTML() {
     var ed = editing.payments && db.payments.filter(function (p) { return p.id === editing.payments; })[0] || null, sp = spendParts();
     var o = ed || { date: today(), 'for': 'Mine', linkBy: 'Movies' };
-    var tiles = [[amt(sp.mine), 'My spend', 'paid: Food ' + amt(sp.food) + ' · Movies ' + amt(sp.movies) + ' · Others ' + amt(sp.others)], [amt(sp.payTotal), 'All payments', 'total spend'], [amt(sp.mom), 'Mom', 'not mine'], [amt(sp.dad), 'Dad', 'not mine'], [amt(sp.othersFor), 'Others', 'not mine']]
+    var tiles = [[amt(sp.mine), 'My spend', 'paid: Movies ' + amt(sp.movies) + ' · Others ' + amt(sp.others)], [amt(sp.payTotal), 'All payments', 'total spend'], [amt(sp.mom), 'Mom', 'not mine'], [amt(sp.dad), 'Dad', 'not mine'], [amt(sp.othersFor), 'Others', 'not mine']]
       .map(function (t) { return '<div class="card tile"><div class="k">' + t[1] + '</div><div class="v">' + t[0] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
     var form = '<form id="f-pay" class="card"><div class="form"><label>Date<input name="date" type="date" value="' + esc(o.date) + '"></label><label>Payee<input name="payee" value="' + esc(o.payee || '') + '"></label>' +
       '<label>Total spend<input name="total" type="number" step="0.01" min="0" required value="' + esc(o.total === undefined ? '' : o.total) + '"></label>' +
       '<label>Expense is for<select name="for">' + ['Mine', 'Mom', 'Dad', 'Others'].map(function (x) { return '<option' + (x === o['for'] ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-      '<label id="l-ltype">Linked by<select name="linkBy">' + ['Movies', 'Food', 'Others'].map(function (x) { return '<option' + (x === o.linkBy ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-      '<label id="l-movie">Movie ID<select name="movieId"></select></label><label id="l-meal">Food ID (meal)<select name="foodId"></select></label>' +
+      '<label id="l-ltype">Linked by<select name="linkBy">' + ['Movies', 'Others'].map(function (x) { return '<option' + ((x === o.linkBy || (x === 'Others' && o.linkBy === 'Food')) ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
+      '<label id="l-movie">Movie ID<select name="movieId"></select></label>' +
       '<label class="wide">Notes<input name="notes" value="' + esc(o.notes || '') + '"></label></div>' +
       '<div class="row"><button class="btn" type="submit">' + (ed ? 'Save changes' : 'Add payment') + '</button>' + (ed ? '<button class="btn alt" type="button" id="cancel-pay">Cancel</button>' : '') + '</div><p class="small muted" id="pay-msg" style="margin:8px 0 0">' + esc(ui.payMsg) + '</p></form>';
     var flt = ui.payFilter || 'All', rows = filterRows('payments', byDateDesc(db.payments)).filter(function (p) { return flt === 'All' || p['for'] === flt; });
-    var table = rows.length ? '<div class="tbl card"><table><thead><tr><th>Date</th><th>Payee</th><th>Total</th><th>For</th><th>Linked by</th><th>Movie</th><th>Food</th><th></th></tr></thead><tbody>' + rows.slice(0, 200).map(function (p) {
+    var table = rows.length ? '<div class="tbl card"><table><thead><tr><th>Date</th><th>Payee</th><th>Total</th><th>For</th><th>Linked by</th><th>Movie</th><th></th></tr></thead><tbody>' + rows.slice(0, 200).map(function (p) {
       var w = payWarnings(p).map(function (x) { return '<div><span class="chip warn">' + esc(x) + '</span></div>'; }).join('');
-      var mv = p.movieId ? db.movies.filter(function (m) { return m.id === p.movieId; })[0] : null, ml = p.foodId ? entries().filter(function (e) { return e.id === p.foodId; })[0] : null;
-      return '<tr><td class="nw">' + esc(fmtD(p.date)) + '</td><td>' + esc(p.payee) + '</td><td class="n">' + amt(num(p.total)) + '</td><td><span class="pill ' + (p['for'] === 'Mine' ? 'mine' : '') + '">' + esc(p['for']) + '</span></td><td>' + esc(p.linkBy) + '</td><td title="' + esc(p.movieId) + '">' + esc(mv ? mv.name : '') + '</td><td title="' + esc(p.foodId) + '">' + esc(ml ? (ml.place || ml.rows[0].category) : '') + w + '</td><td class="act"><button class="link" data-edit="' + p.id + '">Edit</button><button class="link del" data-del="' + p.id + '">Delete</button></td></tr>';
+      var mv = p.movieId ? db.movies.filter(function (m) { return m.id === p.movieId; })[0] : null;
+      return '<tr><td class="nw">' + esc(fmtD(p.date)) + '</td><td>' + esc(p.payee) + '</td><td class="n">' + amt(num(p.total)) + '</td><td><span class="pill ' + (p['for'] === 'Mine' ? 'mine' : '') + '">' + esc(p['for']) + '</span></td><td>' + esc(p.linkBy === 'Food' ? 'Others' : p.linkBy) + '</td><td title="' + esc(p.movieId) + '">' + esc(mv ? mv.name : '') + w + '</td><td class="act"><button class="link" data-edit="' + p.id + '">Edit</button><button class="link del" data-del="' + p.id + '">Delete</button></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="empty">No payments yet.</p>';
     var fl = '<div class="filters">' + ['All', 'Mine', 'Mom', 'Dad', 'Others'].map(function (x) { return '<button type="button" data-pf="' + x + '" aria-pressed="' + (x === flt) + '">' + x + '</button>'; }).join('') + '</div>';
     return '<h2 class="h">Payments <span class="muted small">' + db.payments.length + ' recorded</span></h2><div class="grid tiles">' + tiles + '</div>' + form +
-      '<p class="small muted">Payments are the money you actually paid. My spend adds every payment marked Mine, including ones linked to a meal. The Food tab is separate: it records the value of what you ate (office-paid or reimbursed meals included) and is never added to these totals.</p>' + fl + searchBox('payments') + table;
+      '<p class="small muted">Payments are the money you actually paid. My spend adds every payment marked Mine, whatever it is linked to. The Food tab is separate: it records the value of what you ate (office-paid or reimbursed meals included) and is never added to these totals.</p>' + fl + searchBox('payments') + table;
   }
   function bindPayments() {
     var f = $('#f-pay'), ed = editing.payments && db.payments.filter(function (p) { return p.id === editing.payments; })[0];
     function fillLists(keepMovie, keepMeal) {
       f.elements.movieId.innerHTML = '<option value="">Not set</option>' + db.movies.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 150).map(function (m) { return '<option value="' + esc(m.id) + '">' + esc(m.name + ' (' + fmtD(m.date) + ')') + '</option>'; }).join('');
-      f.elements.foodId.innerHTML = '<option value="">Not set</option>' + entries().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 80).map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(mealLabel(e)) + '</option>'; }).join('');
       f.elements.movieId.value = keepMovie || '';
-      f.elements.foodId.value = keepMeal || '';
     }
     function show() {
       var forV = f.elements['for'].value, type = f.elements.linkBy.value;
-      $('#l-ltype').hidden = forV !== 'Mine'; $('#l-movie').hidden = !(forV === 'Mine' && type === 'Movies'); $('#l-meal').hidden = !(forV === 'Mine' && type === 'Food');
+      $('#l-ltype').hidden = forV !== 'Mine'; $('#l-movie').hidden = !(forV === 'Mine' && type === 'Movies');
     }
-    fillLists(ed ? ed.movieId : '', ed ? ed.foodId : ''); show();
+    fillLists(ed ? ed.movieId : ''); show();
     f.elements['for'].onchange = f.elements.linkBy.onchange = show;
     f.addEventListener('submit', async function (e) {
       e.preventDefault(); var fd = new FormData(f), msg = $('#pay-msg'), forV = fd.get('for'), total = numOrBlank(fd.get('total')), r = ed || { id: nextId('P', db.payments) };
       if (total === '') { msg.textContent = 'Enter the total spend.'; return; }
-      var by = forV === 'Mine' ? fd.get('linkBy') : '', mid = by === 'Movies' ? (fd.get('movieId') || '') : '', fid = by === 'Food' ? (fd.get('foodId') || '') : '';
-      Object.assign(r, { date: fd.get('date') || today(), payee: (fd.get('payee') || '').trim(), total: total, 'for': forV, linkBy: by, movieId: mid, foodId: fid, notes: (fd.get('notes') || '').trim() });
+      var by = forV === 'Mine' ? fd.get('linkBy') : '', mid = by === 'Movies' ? (fd.get('movieId') || '') : '';
+      Object.assign(r, { date: fd.get('date') || today(), payee: (fd.get('payee') || '').trim(), total: total, 'for': forV, linkBy: by, movieId: mid, notes: (fd.get('notes') || '').trim() });
       if (!ed) db.payments.push(r);
       var warn = payWarnings(r);
       ui.payMsg = (forV !== 'Mine' ? 'Saved under ' + forV + '. Your own spending is unchanged.' : 'Saved. Added ' + amt(total) + ' to My spend (' + by + ').') + (warn.length ? ' Check: ' + warn.join(', ') + '.' : '');
@@ -639,7 +633,7 @@
     db.food.forEach(function (r) { if (r.date) dow[parseD(r.date).getDay()].v += num(r.amount); });
     var dueHTML = list(due.slice(0, 8).map(function (x) { return [x.p.name, lastMet(x.p) ? daysAgo(lastMet(x.p)) + ' days since you met' : 'never logged']; }), 'Nobody is due.');
     var sp = spendParts(now + '-01', ymd(new Date(+now.slice(0, 4), +now.slice(5), 0)));
-    var spendCard = list([['My spend (' + mlabel(now) + ')', money(sp.mine)], ['  Food (paid)', money(sp.food)], ['  Movies', money(sp.movies)], ['  Others', money(sp.others)], ['Mom', money(sp.mom)], ['Dad', money(sp.dad)], ['Others (not mine)', money(sp.othersFor)]], 'No spending yet.');
+    var spendCard = list([['My spend (' + mlabel(now) + ')', money(sp.mine)], ['  Movies', money(sp.movies)], ['  Others', money(sp.others)], ['Mom', money(sp.mom)], ['Dad', money(sp.dad)], ['Others (not mine)', money(sp.othersFor)]], 'No spending yet.');
     var ins = (diaryDone(today()) ? '' : '<div class="insight">No diary entry for today yet. What was the one amazing thing?</div>') + insights().map(function (t) { return '<div class="insight">' + esc(t) + '</div>'; }).join('') || '<p class="empty">Add more entries and insights will show up here.</p>';
     var chips = ['How much did I spend on coffee this year?', 'How many movies did I watch in 2025?', 'Which friend have I not met the longest?', 'What are my top places?', 'When did I last watch a Superhero movie?'];
     var ask = '<div class="card ask"><h3>Ask your data</h3><form id="f-ask" class="row"><input id="ask-q" placeholder="e.g. how much did I spend at La Shanti in 2025?" autocomplete="off"><button class="btn" type="submit">Ask</button></form>' +
@@ -962,7 +956,7 @@
     if (f.t === 'n') return numOrBlank(v);
     return String(v).trim();
   }
-  function sig(c, r) { return (c === 'food' ? ['date', 'place', 'category', 'subcategory', 'amount'] : c === 'movies' ? ['date', 'name'] : c === 'diary' ? ['date'] : c === 'payments' ? ['date', 'payee', 'total', 'for', 'movieId', 'foodId'] : ['name']).map(function (k) { return String(r[k]).toLowerCase(); }).join('|'); }
+  function sig(c, r) { return (c === 'food' ? ['date', 'place', 'category', 'subcategory', 'amount'] : c === 'movies' ? ['date', 'name'] : c === 'diary' ? ['date'] : c === 'payments' ? ['date', 'payee', 'total', 'for', 'movieId'] : ['name']).map(function (k) { return String(r[k]).toLowerCase(); }).join('|'); }
   async function importWorkbook(wb) {
     var added = { movies: 0, food: 0, social: 0, diary: 0, payments: 0, places: 0 }, skipped = 0, missing = [];
     SYNCED.forEach(function (c) {

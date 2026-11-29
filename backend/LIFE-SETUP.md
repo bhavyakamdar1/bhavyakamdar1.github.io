@@ -23,9 +23,9 @@ You do all of this signed in to **cabhavyakamdar@gmail.com** in your own browser
 In claude.ai, turn on the Google Drive / Google Sheets connector for cabhavyakamdar@gmail.com and ask, e.g. "In my Life Log sheet, how much did I spend on coffee in 2026?". This uses your Claude plan, not extra API billing. Simple questions can be asked on the page itself (Dashboard → Ask your data), which needs no AI at all.
 
 ## Payments
-- **Payments** record only the `Total Spend`, plus `For` (Mine, Mom, Dad or Others), `Linked By` (Movies, Food or Others, for Mine expenses), `Movie ID`, and `Food ID` (the meal's Entry ID). Only Mine counts toward your spending, and every Mine payment counts in full, including ones linked by Food. Payments are the money you actually paid.
+- **Payments** record only the `Total Spend`, plus `For` (Mine, Mom, Dad or Others), `Linked By` (Movies or Others, for Mine expenses) and `Movie ID`. Payments are no longer linked to Food; older Food-linked payments count under Others. Only Mine counts toward your spending, and every Mine payment counts in full, including ones linked by Food. Payments are the money you actually paid.
 - **Food** records the value of what you ate, not what you paid: a meal your office paid for or reimbursed still goes in Food, with no payment. Food totals and payment totals are kept separate and never added together.
-- If you used an earlier layout (Time on visits, a Places tab, My Spend, Paid By or Linked To on payments), your data carries over: payments keep their link by Movie ID or Food ID. The old columns and the Places tab are no longer used and can be deleted from the sheet.
+- If you used an earlier layout (Time on visits, a Places tab, My Spend, Paid By or Linked To on payments), your data carries over: payments keep their link by Movie ID. The old columns and the Places tab are no longer used and can be deleted from the sheet.
 - The bridge script change in this version (columns the page only reads are never written) is optional; the page works with the script you already deployed.
 
 The Visits feature has been removed. Any `Visits` tab or `Visit ID` columns already in your sheet are simply ignored and can be deleted.
