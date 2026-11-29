@@ -134,3 +134,21 @@ button.x:hover { color: var(--bad); }
 .dyline { font-family: var(--head); font-size: 17px; font-weight: 600; margin: 6px 0; }
 .dytxt { margin: 0 0 8px; white-space: pre-wrap; color: var(--muted); }
 .stars { color: #c9951b; letter-spacing: 1px; }
+
+.tagbox { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.tagbox input { border: 0; background: transparent; flex: 1; min-width: 160px; padding: 4px; }
+.tagbox input:focus { outline: none; }
+.tagbox:focus-within { outline: 2px solid var(--olive); }
+#tg-list { display: contents; }
+.tg { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--off); border: 1px solid var(--olive); color: var(--olive-d); }
+.tgx { background: none; border: 0; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 5px; color: var(--muted); }
+.tgx:hover { color: var(--bad); }
+.tagrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.tagbtn { cursor: pointer; font-family: inherit; }
+.tagbtn:hover { border-color: var(--olive); }
+.tagfilter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 14px; }
+.tagf { font: inherit; font-size: 13px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--off); color: inherit; cursor: pointer; }
+.tagf small { color: var(--muted); }
+.tagf[aria-pressed="true"] { border-color: var(--olive); background: var(--olive); color: #fff; }
+.tagf[aria-pressed="true"] small { color: inherit; }
+#tg-mode { width: auto; padding: 3px 8px; font-size: 13px; }

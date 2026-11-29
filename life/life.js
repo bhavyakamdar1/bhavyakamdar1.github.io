@@ -90,7 +90,7 @@
     ],
     diary: [
       { k: 'date', h: 'Date', t: 'date', req: 1 }, { k: 'line', h: 'One line', req: 1, wide: 1 },
-      { k: 'what', h: 'What happened', ta: 1, wide: 1 }, { k: 'theme', h: 'Theme', dl: 1 },
+      { k: 'what', h: 'What happened', ta: 1, wide: 1 }, { k: 'theme', h: 'Theme', label: 'Themes (one tag per feeling)', tags: 1, wide: 1 },
       { k: 'stars', h: 'Star rating', o: STARS }
     ],
     payments: [
@@ -271,6 +271,7 @@
   function fieldHTML(c, f, r) {
     var val = r[f.k] != null && r[f.k] !== '' ? r[f.k] : (f.t === 'date' && !r.id ? today() : '');
     var inp;
+    if (f.tags) return '<label class="wide">' + esc(f.label || f.h) + '<div class="tagbox"><span id="tg-list"></span><input id="tg-in" list="dl-tags" placeholder="Type a feeling, then press Enter or comma" autocomplete="off"></div><input type="hidden" name="' + f.k + '" value="' + esc(tagsOf({ theme: val }).join(', ')) + '"></label><datalist id="dl-tags">' + allTags().map(function (t) { return '<option value="' + esc(t.name) + '">'; }).join('') + '</datalist>';
     if (f.ta) inp = '<textarea name="' + f.k + '" rows="4">' + esc(val) + '</textarea>';
     else if (f.o) { var list = f.o.slice(); if (val && list.indexOf(val) < 0) list.push(val); inp = '<select name="' + f.k + '">' + options(list, val) + '</select>'; }
     else if (f.dep) { var subs = (TAX[r.genre] || []).slice(); if (val && subs.indexOf(val) < 0) subs.push(val); inp = '<select name="' + f.k + '">' + options(subs, val) + '</select>'; }
@@ -453,20 +454,30 @@
   function sumBy(arr, fn) { return arr.reduce(function (a, x) { return a + fn(x); }, 0); }
 
   // ----- Diary: one amazing thing a day, to pick the 10-15 stories for the book -----
+  function tagsOf(r) {   // themes are stored in one cell as "Joy, Pride"; each is its own tag
+    var seen = {}, out = [];
+    String(r.theme || '').split(/[,;\n]+/).forEach(function (t) { t = t.trim(); if (!t) return; t = t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); var k = t.toLowerCase(); if (!seen[k]) { seen[k] = 1; out.push(t); } });
+    return out;
+  }
+  function allTags() {
+    var m = {}; db.diary.forEach(function (r) { tagsOf(r).forEach(function (t) { var k = t.toLowerCase(); m[k] = m[k] || { name: t, key: k, n: 0 }; m[k].n++; }); });
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n || a.name.localeCompare(b.name); });
+  }
   function starN(r) { return String(r.stars || '').length; }
   function diaryDone(d) { return db.diary.some(function (r) { return r.date === d; }); }
   function diaryStreak() { var d = diaryDone(today()) ? today() : addDays(today(), -1), n = 0; while (diaryDone(d)) { n++; d = addDays(d, -1); } return n; }
+  function tagMatch(r, sel) { if (!sel.length) return true; var ks = tagsOf(r).map(function (t) { return t.toLowerCase(); }); return ui.dyAny ? sel.some(function (k) { return ks.indexOf(k) >= 0; }) : sel.every(function (k) { return ks.indexOf(k) >= 0; }); }
   function diaryCard(r) {
     return '<div class="card dy"><div class="row sp"><b>' + esc(fmtD(r.date)) + '</b><span class="stars">' + esc(r.stars || '') + '</span></div>' +
       '<div class="dyline">' + esc(r.line) + '</div>' + (r.what ? '<p class="dytxt">' + esc(r.what) + '</p>' : '') +
-      '<div class="row sp">' + (r.theme ? '<span class="badge">' + esc(r.theme) + '</span>' : '<span></span>') +
+      '<div class="row sp">' + '<span class="tagrow">' + tagsOf(r).map(function (t) { return '<button type="button" class="badge tagbtn" data-tag="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</span>' +
       '<span class="act"><button class="link" data-edit="' + r.id + '">Edit</button><button class="link del" data-del="' + r.id + '">Delete</button></span></div></div>';
   }
   function diaryMd(rows) {
     var out = '# Daily diary\n', yr = '';
     rows.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (r) {
       if (r.date.slice(0, 4) !== yr) { yr = r.date.slice(0, 4); out += '\n## ' + yr + '\n'; }
-      out += '\n### ' + fmtD(r.date) + ' ' + (r.stars || '') + (r.theme ? ' [' + r.theme + ']' : '') + '\n**' + r.line + '**\n' + (r.what ? '\n' + r.what + '\n' : '');
+      out += '\n### ' + fmtD(r.date) + ' ' + (r.stars || '') + (tagsOf(r).length ? ' [' + tagsOf(r).join(', ') + ']' : '') + '\n**' + r.line + '**\n' + (r.what ? '\n' + r.what + '\n' : '');
     });
     return out;
   }
@@ -479,11 +490,11 @@
       .map(function (t) { return '<div class="card tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
     var md = today().slice(5), same = db.diary.filter(function (r) { return r.date.slice(5) === md && r.date < today(); }).sort(function (a, b) { return a.date.localeCompare(b.date); });
     var otd = same.length ? '<div class="card"><h3>On this day</h3>' + same.map(function (r) { return '<div class="insight"><b>' + esc(r.date.slice(0, 4)) + '</b> ' + esc(r.stars || '') + ' ' + esc(r.line) + '</div>'; }).join('') + '</div>' : '';
-    var themes = uniq(db.diary.map(function (r) { return r.theme; })), minS = ui.dyMin || 0, th = ui.dyTheme || '';
+    var tagList = allTags(), sel = ui.dyTags || [], minS = ui.dyMin || 0;
     var tools = '<div class="bar-tools row"><input type="search" id="q-diary" placeholder="Search…" value="' + esc(search.diary || '') + '">' +
       '<select id="dy-min"><option value="0">All ratings</option>' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + (minS === n ? ' selected' : '') + '>' + (n === 3 ? '3★ only' : n + '★ and above') + '</option>'; }).join('') + '</select>' +
-      '<select id="dy-theme"><option value="">All themes</option>' + themes.map(function (t) { return '<option' + (t === th ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div>';
-    var rows = filterRows('diary', byDateDesc(db.diary)).filter(function (r) { return starN(r) >= minS && (!th || r.theme === th); }), total = rows.length; if (!showAll.diary) rows = rows.slice(0, 60);
+      '</div>' + (tagList.length ? '<div class="tagfilter"><span class="muted small">Tags:</span>' + tagList.map(function (t) { return '<button type="button" class="tagf" data-ftag="' + esc(t.key) + '" aria-pressed="' + (sel.indexOf(t.key) >= 0) + '">' + esc(t.name) + ' <small>' + t.n + '</small></button>'; }).join('') + (sel.length ? '<button type="button" class="link" id="tg-clear">Clear</button>' : '') + (sel.length > 1 ? '<select id="tg-mode"><option value="all"' + (ui.dyAny ? '' : ' selected') + '>must have all selected</option><option value="any"' + (ui.dyAny ? ' selected' : '') + '>any of the selected</option></select>' : '') + '</div>' : '');
+    var rows = filterRows('diary', byDateDesc(db.diary)).filter(function (r) { return starN(r) >= minS && tagMatch(r, sel); }), total = rows.length; if (!showAll.diary) rows = rows.slice(0, 60);
     var list = rows.length ? rows.map(diaryCard).join('') + (total > rows.length ? '<p><button class="ghost" id="more-diary">Show all ' + total + '</button></p>' : '') : '<p class="empty">No entries match. One amazing thing a day is all it takes.</p>';
     return '<h2 class="h">Daily Diary <span class="muted small">one amazing thing a day</span></h2><div class="grid tiles">' + tiles + '</div>' + form + otd + tools +
       '<div class="row" style="margin-bottom:12px"><button class="ghost" id="dy-exp">Download all (.md)</button><button class="ghost" id="dy-short">Download shortlist, 3★ (.md)</button></div>' + list;
@@ -492,6 +503,7 @@
     var form = $('#f-diary');
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
+      if (tin.value.trim()) { addTags(tin.value); tin.value = ''; }
       var date = new FormData(form).get('date'), same = db.diary.filter(function (x) { return x.date === date && x.id !== editing.diary; })[0], r;
       if (editing.diary) r = db.diary.find(function (x) { return x.id === editing.diary; });
       else if (same) { if (!confirm('There is already an entry for ' + fmtD(date) + '. Replace it?')) return; r = same; }
@@ -502,12 +514,25 @@
     var c = $('#cancel-diary'); if (c) c.onclick = function () { editing.diary = null; render(); };
     var m = $('#more-diary'); if (m) m.onclick = function () { showAll.diary = true; render(); };
     $('#dy-min').onchange = function (e) { ui.dyMin = +e.target.value; render(); };
-    $('#dy-theme').onchange = function (e) { ui.dyTheme = e.target.value; render(); };
+    var tm = $('#tg-mode'); if (tm) tm.onchange = function (e) { ui.dyAny = e.target.value === 'any'; render(); };
+    var tc = $('#tg-clear'); if (tc) tc.onclick = function () { ui.dyTags = []; render(); };
+    // tag input: each feeling becomes its own removable tag
+    var hid = form.elements.theme, tin = $('#tg-in'), cur = tagsOf({ theme: hid.value });
+    function drawTags() { hid.value = cur.join(', '); $('#tg-list').innerHTML = cur.map(function (t, i) { return '<span class="tg">' + esc(t) + '<button type="button" class="tgx" data-rm="' + i + '" aria-label="Remove ' + esc(t) + '">×</button></span>'; }).join(''); }
+    function addTags(txt) { tagsOf({ theme: txt }).forEach(function (t) { if (!cur.some(function (c) { return c.toLowerCase() === t.toLowerCase(); })) cur.push(t); }); drawTags(); }
+    drawTags();
+    tin.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); if (tin.value.trim()) addTags(tin.value); tin.value = ''; }
+      else if (e.key === 'Backspace' && !tin.value && cur.length) { cur.pop(); drawTags(); }
+    });
+    tin.addEventListener('change', function () { if (tin.value.trim()) { addTags(tin.value); tin.value = ''; } });
+    $('#tg-list').addEventListener('click', function (e) { var i = e.target.dataset.rm; if (i != null) { cur.splice(+i, 1); drawTags(); tin.focus(); } });
     $('#dy-exp').onclick = function () { download('daily-diary-' + today() + '.md', diaryMd(db.diary), 'text/markdown'); };
     $('#dy-short').onclick = function () { download('diary-shortlist-' + today() + '.md', diaryMd(db.diary.filter(function (r) { return starN(r) >= 3; })), 'text/markdown'); };
     bindSearch('diary');
     $('#view').onclick = async function (e) {
-      var ed = e.target.dataset.edit, del = e.target.dataset.del;
+      var ed = e.target.dataset.edit, del = e.target.dataset.del, ft = e.target.dataset.ftag || (e.target.dataset.tag ? e.target.dataset.tag.toLowerCase() : '');
+      if (ft) { var cs = ui.dyTags || []; ui.dyTags = cs.indexOf(ft) >= 0 ? cs.filter(function (x) { return x !== ft; }) : cs.concat([ft]); render(); if (e.target.dataset.tag) window.scrollTo(0, 0); return; }
       if (ed) { editing.diary = ed; render(); window.scrollTo(0, 0); }
       if (del && confirm('Delete this entry?')) { db.diary = db.diary.filter(function (r) { return r.id !== del; }); await save(); render(); }
     };
