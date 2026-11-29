@@ -351,9 +351,9 @@
         '<div class="row wide"><button class="btn" type="submit">Save changes</button><button class="btn alt" type="button" id="cancel-food">Cancel</button><button class="btn alt" type="button" id="del-meal">Delete whole meal</button></div></form>';
     } else {
       form = '<form id="f-meal" class="card"><div class="form"><label>Date<input name="date" type="date" value="' + today() + '"></label><label>Place<input name="place" list="' + dlId('food', 'place') + '"></label>' +
-        '<label>Occasion / With<input name="occasion"></label><label>Total spent (' + esc(db.settings.currency) + ')<input name="total" type="number" step="0.01" min="0"></label><label>Visit (optional)<select name="visitId">' + visitOptions('') + '</select></label></div>' +
+        '<label>Occasion / With<input name="occasion"></label><label>Meal value (' + esc(db.settings.currency) + ')<input name="total" type="number" step="0.01" min="0"></label><label>Visit (optional)<select name="visitId">' + visitOptions('') + '</select></label></div>' +
         '<div id="items"></div><div class="row"><button type="button" class="ghost" id="add-item">+ Add another item</button><button class="btn" type="submit">Save meal</button></div>' +
-        '<p class="muted small">Add each item on its own line. Leave the item prices blank to split the total equally, or fill them in to record exact prices.</p></form>';
+        '<p class="muted small">Add each item on its own line. Leave the item prices blank to split the value equally, or fill them in to record exact prices. Food records what the meal was worth, even if your office or someone else paid; what you actually paid goes in Payments.</p></form>';
     }
     var rows = filterRows('food', byDateDesc(db.food)), total = rows.length; if (!showAll.food) rows = rows.slice(0, 200);
     var table = rows.length ? '<div class="tbl card"><table><thead><tr><th>Date</th><th>Place</th><th>Category</th><th>Sub-Category</th><th>Type</th><th>Amount</th><th>Occasion</th><th>Visit</th><th></th></tr></thead><tbody>' +
@@ -465,9 +465,7 @@
   function sumBy(arr, fn) { return arr.reduce(function (a, x) { return a + fn(x); }, 0); }
   function visitStats(v) {
     var movies = db.movies.filter(function (m) { return m.visitId === v.id; }), meals = foodMealsOf(v.id), pays = db.payments.filter(function (p) { return p.visitId === v.id; });
-    var foodMine = sumBy(meals, function (e) { return e.total; }), extra = sumBy(pays, mineExtra);
-    var uncovered = meals.filter(function (e) { return !pays.some(function (p) { return p.linkBy === 'Food' && p.foodId === e.id; }); });
-    return { movies: movies, meals: meals, pays: pays, mine: foodMine + extra, total: sumBy(pays, function (p) { return num(p.total); }) + sumBy(uncovered, function (e) { return e.total; }) };
+    return { movies: movies, meals: meals, pays: pays, food: sumBy(meals, function (e) { return e.total; }), mine: sumBy(pays, minePaid), total: sumBy(pays, function (p) { return num(p.total); }) };
   }
   function visitsHTML() {
     var sel = visitById(ui.visitSel);
@@ -483,7 +481,7 @@
       if (v.date !== lastDay) { list += '<div class="day">' + esc(fmtD(v.date)) + '</div>'; lastDay = v.date; }
       list += '<button class="visit" data-pick="' + esc(v.id) + '" aria-pressed="' + (v.id === ui.visitSel) + '"><b>' + esc(v.place) + '</b><div class="chips"><span class="chip id">' + esc(v.id) + '</span>' +
         st.movies.map(function (m) { return '<span class="chip">Movie · ' + esc(m.name) + '</span>'; }).join('') + st.meals.map(function (e) { return '<span class="chip">Meal · ' + esc(e.place || 'meal') + '</span>'; }).join('') +
-        peopleOf(v).map(function (p) { return '<span class="chip">With ' + esc(p) + '</span>'; }).join('') + '<span class="chip">' + (st.mine ? amt(st.mine) + ' mine' : 'no spending') + '</span></div></button>';
+        peopleOf(v).map(function (p) { return '<span class="chip">With ' + esc(p) + '</span>'; }).join('') + '<span class="chip">' + (st.mine ? amt(st.mine) + ' paid by me' : 'nothing paid') + '</span></div></button>';
     });
     var detail = sel ? visitDetailHTML(sel) : '<p class="empty">Pick a visit on the left, or create one.</p>';
     return '<h2 class="h">Visits <span class="muted small">' + db.visits.length + ' logged</span></h2><div class="row" style="margin-bottom:12px"><button class="btn" id="new-visit">+ New visit</button></div>' + form + searchBox('visits') +
@@ -508,8 +506,8 @@
       '<div class="sec"><h3>Payments</h3>' + (st.pays.length ? st.pays.map(function (p) { return '<div class="row"><span>' + esc(p.payee || 'Payment') + ' <span class="muted small">' + esc(p['for']) + (p.linkBy ? ' · ' + esc(p.linkBy) + (payTarget(p) ? ': ' + esc(payTarget(p)) : '') : '') + '</span></span><span>' + amt(num(p.total)) + ' <button class="x" data-unlink="payments:' + p.id + '" title="Unlink">✕</button></span></div>'; }).join('') : '<span class="muted small">No payments</span>') +
         (warn.length ? '<div class="chips">' + warn.map(function (w) { return '<span class="chip warn">' + esc(w) + '</span>'; }).join('') + '</div>' : '') +
         '<div class="btns"><button class="ghost" id="add-pay">+ Add a payment</button>' + pick('pay', 'Link an existing payment', freePays.slice(0, 80).map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(fmtD(p.date) + ' · ' + (p.payee || 'Payment') + ' · ' + amt(num(p.total))) + '</option>'; }).join('')) + '</div></div>' +
-      '<div class="sum"><div><b>' + amt(st.total) + '</b><small>Total spend</small></div><div><b>' + amt(st.mine) + '</b><small>My spend</small></div></div>' +
-      '<p class="small muted" style="margin:8px 0 0">Total spend adds the payments plus any meal with no payment recorded. My spend adds your meals plus your share of movie and other payments. A payment linked to a meal is never added twice.</p>';
+      '<div class="sum"><div><b>' + amt(st.total) + '</b><small>All payments</small></div><div><b>' + amt(st.mine) + '</b><small>Paid by me</small></div><div><b>' + amt(st.food) + '</b><small>Food eaten (value)</small></div></div>' +
+      '<p class="small muted" style="margin:8px 0 0">Payments are the money actually paid. Food eaten is the value of the meals, including ones your office or someone else paid for. The two are kept separate and never added together.</p>';
   }
   function bindVisits() {
     var nv = $('#new-visit'); nv.onclick = function () { ui.visitForm = 'new'; render(); };
@@ -556,7 +554,7 @@
   }
 
   // ----- Payments: Total Spend, whose expense it is, and the links (Movie ID, Food ID, Visit ID) -----
-  function mineExtra(p) { return p['for'] === 'Mine' && p.linkBy !== 'Food' ? num(p.total) : 0; }   // Food rows already hold your food spend
+  function minePaid(p) { return p['for'] === 'Mine' ? num(p.total) : 0; }   // money you actually paid; Food rows (value eaten) are tracked separately and never added in
   function migratePayment(p) {   // carry over the earlier layout (Linked Type + Linked ID)
     var lt = p.legacyType || p.linkType, li = p.legacyId || p.linkId;
     if (lt && !p.linkBy) p.linkBy = lt;
@@ -578,8 +576,8 @@
   }
   function spendParts(from, to) {
     var rg = from ? { from: from, to: to } : null;
-    var food = sumBy(db.food.filter(function (r) { return inRange(r.date, rg); }), function (r) { return num(r.amount); });
     var pays = db.payments.filter(function (p) { return inRange(p.date, rg); });
+    var food = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Food'; }), function (p) { return num(p.total); });
     var mov = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Movies'; }), function (p) { return num(p.total); });
     var oth = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Others'; }), function (p) { return num(p.total); });
     var who = function (w) { return sumBy(pays.filter(function (p) { return p['for'] === w; }), function (p) { return num(p.total); }); };
@@ -588,7 +586,7 @@
   function paymentsHTML() {
     var ed = editing.payments && db.payments.filter(function (p) { return p.id === editing.payments; })[0] || null, sp = spendParts();
     var o = ed || { date: today(), 'for': 'Mine', linkBy: 'Movies', visitId: ui.payVisit || '' };
-    var tiles = [[amt(sp.mine), 'My spend', 'Food ' + amt(sp.food) + ' · Movies ' + amt(sp.movies) + ' · Others ' + amt(sp.others)], [amt(sp.payTotal), 'All payments', 'total spend'], [amt(sp.mom), 'Mom', 'not mine'], [amt(sp.dad), 'Dad', 'not mine'], [amt(sp.othersFor), 'Others', 'not mine']]
+    var tiles = [[amt(sp.mine), 'My spend', 'paid: Food ' + amt(sp.food) + ' · Movies ' + amt(sp.movies) + ' · Others ' + amt(sp.others)], [amt(sp.payTotal), 'All payments', 'total spend'], [amt(sp.mom), 'Mom', 'not mine'], [amt(sp.dad), 'Dad', 'not mine'], [amt(sp.othersFor), 'Others', 'not mine']]
       .map(function (t) { return '<div class="card tile"><div class="k">' + t[1] + '</div><div class="v">' + t[0] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
     var form = '<form id="f-pay" class="card"><div class="form"><label>Date<input name="date" type="date" value="' + esc(o.date) + '"></label><label>Payee<input name="payee" value="' + esc(o.payee || '') + '"></label>' +
       '<label>Total spend<input name="total" type="number" step="0.01" min="0" required value="' + esc(o.total === undefined ? '' : o.total) + '"></label>' +
@@ -605,7 +603,7 @@
     }).join('') + '</tbody></table></div>' : '<p class="empty">No payments yet.</p>';
     var fl = '<div class="filters">' + ['All', 'Mine', 'Mom', 'Dad', 'Others'].map(function (x) { return '<button type="button" data-pf="' + x + '" aria-pressed="' + (x === flt) + '">' + x + '</button>'; }).join('') + '</div>';
     return '<h2 class="h">Payments <span class="muted small">' + db.payments.length + ' recorded</span></h2><div class="grid tiles">' + tiles + '</div>' + form +
-      '<p class="small muted">Only the total is tracked. Payments linked by Food are not added to My spend again: your Food entries already hold that amount. Movies and Others count from the payment total.</p>' + fl + searchBox('payments') + table;
+      '<p class="small muted">Payments are the money you actually paid. My spend adds every payment marked Mine, including ones linked to a meal. The Food tab is separate: it records the value of what you ate (office-paid or reimbursed meals included) and is never added to these totals.</p>' + fl + searchBox('payments') + table;
   }
   function bindPayments() {
     var f = $('#f-pay'), ed = editing.payments && db.payments.filter(function (p) { return p.id === editing.payments; })[0];
@@ -632,7 +630,7 @@
       Object.assign(r, { date: fd.get('date') || today(), payee: (fd.get('payee') || '').trim(), total: total, 'for': forV, linkBy: by, movieId: mid, foodId: fid, visitId: fd.get('visitId') || '', notes: (fd.get('notes') || '').trim() });
       if (!ed) db.payments.push(r);
       var warn = payWarnings(r);
-      ui.payMsg = (forV !== 'Mine' ? 'Saved under ' + forV + '. Your own spending is unchanged.' : by === 'Food' ? 'Saved. Linked by Food, so it is not added to My spend a second time.' : 'Saved. Added ' + amt(total) + ' to My spend (' + by + ').') + (warn.length ? ' Check: ' + warn.join(', ') + '.' : '');
+      ui.payMsg = (forV !== 'Mine' ? 'Saved under ' + forV + '. Your own spending is unchanged.' : 'Saved. Added ' + amt(total) + ' to My spend (' + by + ').') + (warn.length ? ' Check: ' + warn.join(', ') + '.' : '');
       ui.payVisit = ''; editing.payments = null; await save(); render();
     });
     var c = $('#cancel-pay'); if (c) c.onclick = function () { editing.payments = null; render(); };
@@ -670,7 +668,7 @@
     var theatre = moviesYear.filter(function (r) { return r.where === 'Theatre'; }).length;
     var due = dueList(), estShare = (function () { var t = 0, e = 0; db.food.forEach(function (r) { var a = num(r.amount); t += a; if (/estimated|your note/i.test(r.source || '')) e += a; }); return t ? Math.round(e / t * 100) : 0; })();
     var tiles = [
-      ['Food spend, ' + mlabel(now), money(spendNow), delta == null ? mealsNow.length + ' meals' : '<span class="' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '▲' : '▼') + ' ' + Math.abs(delta) + '% vs ' + mlabel(prev) + '</span>'],
+      ['Food eaten, ' + mlabel(now), money(spendNow), delta == null ? mealsNow.length + ' meals' : '<span class="' + (delta > 0 ? 'up' : 'down') + '">' + (delta > 0 ? '▲' : '▼') + ' ' + Math.abs(delta) + '% vs ' + mlabel(prev) + '</span>'],
       ['Per meal, ' + mlabel(now), mealsNow.length ? money(spendNow / mealsNow.length) : '-', mealsNow.length + ' meals this month'],
       ['Watched in ' + year, moviesYear.length, theatre + ' in theatres'],
       ['Friends due', due.length, db.social.length + ' people tracked']
@@ -686,20 +684,20 @@
     db.food.forEach(function (r) { if (r.date) dow[parseD(r.date).getDay()].v += num(r.amount); });
     var dueHTML = list(due.slice(0, 8).map(function (x) { return [x.p.name, lastMet(x.p) ? daysAgo(lastMet(x.p)) + ' days since you met' : 'never logged']; }), 'Nobody is due.');
     var sp = spendParts(now + '-01', ymd(new Date(+now.slice(0, 4), +now.slice(5), 0)));
-    var spendCard = list([['My spend (' + mlabel(now) + ')', money(sp.mine)], ['  Food', money(sp.food)], ['  Movies', money(sp.movies)], ['  Others', money(sp.others)], ['Mom', money(sp.mom)], ['Dad', money(sp.dad)], ['Others (not mine)', money(sp.othersFor)]], 'No spending yet.');
+    var spendCard = list([['My spend (' + mlabel(now) + ')', money(sp.mine)], ['  Food (paid)', money(sp.food)], ['  Movies', money(sp.movies)], ['  Others', money(sp.others)], ['Mom', money(sp.mom)], ['Dad', money(sp.dad)], ['Others (not mine)', money(sp.othersFor)]], 'No spending yet.');
     var ins = insights().map(function (t) { return '<div class="insight">' + esc(t) + '</div>'; }).join('') || '<p class="empty">Add more entries and insights will show up here.</p>';
     var chips = ['How much did I spend on coffee this year?', 'How many movies did I watch in 2025?', 'Which friend have I not met the longest?', 'What are my top places?', 'When did I last watch a Superhero movie?'];
     var ask = '<div class="card ask"><h3>Ask your data</h3><form id="f-ask" class="row"><input id="ask-q" placeholder="e.g. how much did I spend at La Shanti in 2025?" autocomplete="off"><button class="btn" type="submit">Ask</button></form>' +
       '<div class="chips">' + chips.map(function (c) { return '<button type="button" class="chip" data-q="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div><div id="ask-out" class="ask-out">' + askLog + '</div></div>';
     return ask + '<div class="grid tiles">' + tiles + '</div><div class="grid cols">' +
-      '<div class="card"><h3>Food spend, last 12 months</h3>' + bars(months.map(function (m) { return { l: mlabel(m), v: fm[m] || 0 }; }), short) + '</div>' +
+      '<div class="card"><h3>Food eaten (value), last 12 months</h3>' + bars(months.map(function (m) { return { l: mlabel(m), v: fm[m] || 0 }; }), short) + '</div>' +
       '<div class="card"><h3>Watched, last 12 months</h3>' + bars(months.map(function (m) { return { l: mlabel(m), v: db.movies.filter(function (r) { return mkey(r.date) === m; }).length }; })) + '</div>' +
-      '<div class="card"><h3>Food spend by weekday</h3>' + bars(dow, short) + '</div>' +
-      '<div class="card"><h3>Insights</h3><div class="grid" style="gap:8px">' + ins + (estShare ? '<div class="insight">' + estShare + '% of your food spend is estimated, not recorded.</div>' : '') + '</div></div>' +
-      '<div class="card"><h3>Spending, ' + mlabel(now) + '</h3>' + spendCard + '</div>' +
-      '<div class="card"><h3>Spend by food type</h3>' + list(types, 'No food entries yet.') + '</div>' +
+      '<div class="card"><h3>Food eaten (value) by weekday</h3>' + bars(dow, short) + '</div>' +
+      '<div class="card"><h3>Insights</h3><div class="grid" style="gap:8px">' + ins + (estShare ? '<div class="insight">' + estShare + '% of your food value is estimated, not recorded.</div>' : '') + '</div></div>' +
+      '<div class="card"><h3>Payments, ' + mlabel(now) + '</h3>' + spendCard + '</div>' +
+      '<div class="card"><h3>Food value by type</h3>' + list(types, 'No food entries yet.') + '</div>' +
       '<div class="card"><h3>Most-eaten categories</h3>' + list(cats, 'No food entries yet.') + '</div>' +
-      '<div class="card"><h3>Top places by spend</h3>' + list(places, 'No food entries yet.') + '</div>' +
+      '<div class="card"><h3>Top places by food value</h3>' + list(places, 'No food entries yet.') + '</div>' +
       '<div class="card"><h3>Genres</h3>' + list(genres, 'No movies yet.') + '</div>' +
       '<div class="card"><h3>Languages</h3>' + list(langs, 'No movies yet.') + '</div>' +
       '<div class="card"><h3>Franchises</h3>' + list(fr, 'No franchises yet.') + '</div>' +
@@ -723,10 +721,10 @@
     var vals = months.slice(0, 11).map(function (m) { return fm[m] || 0; }).filter(Boolean);
     if (vals.length >= 3 && fm[now]) {
       var avg = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length, d = new Date(), dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-      out.push('At this pace you will spend about ' + money(fm[now] / d.getDate() * dim) + ' on food this month; your usual month is ' + money(avg) + '.');
+      out.push('At this pace you will eat about ' + money(fm[now] / d.getDate() * dim) + ' worth of food this month; your usual month is ' + money(avg) + '.');
     }
     var topM = Object.keys(fm).sort(function (a, b) { return fm[b] - fm[a]; })[0];
-    if (topM) out.push('Your priciest food month was ' + mlabel(topM) + ' ' + topM.slice(0, 4) + ' at ' + money(fm[topM]) + '.');
+    if (topM) out.push('Your biggest food month was ' + mlabel(topM) + ' ' + topM.slice(0, 4) + ' at ' + money(fm[topM]) + '.');
     var pl = tally(entries(), function (e) { return e.place; }).sort(function (a, b) { return b.n - a.n; })[0];
     if (pl && pl.n >= 3) out.push('Your most visited place is ' + pl.k + ' (' + pl.n + ' meals).');
     var g = tally(db.movies, function (r) { return r.genre; }).sort(function (a, b) { return b.n - a.n; })[0];
@@ -877,7 +875,7 @@
       if (wantList) return ansCard(fr.length + ' items' + esc(scope), byDateDesc(fr).map(function (r) { return [r.category + (r.subcategory ? ' (' + r.subcategory + ')' : '') + (r.place ? ' · ' + r.place : ''), fmtD(r.date) + ' · ' + amt(num(r.amount))]; }), raw);
       if (wantCount && !wantSpend) return '<div class="ans"><strong>' + nEnt + ' meal' + (nEnt === 1 ? '' : 's') + ', ' + fr.length + ' item' + (fr.length === 1 ? '' : 's') + '</strong><p class="muted small">' + (lab ? esc(lab) : 'all food') + esc(scope) + '</p></div>';
       var estPart = fr.filter(function (r) { return /estimated|your note/i.test(r.source || ''); }).reduce(function (a, r) { return a + num(r.amount); }, 0);
-      return '<div class="ans"><strong>' + esc(amt(tot)) + '</strong><p>' + (lab ? esc(lab) : 'On food') + esc(scope) + ': ' + fr.length + ' item' + (fr.length === 1 ? '' : 's') + ' in ' + nEnt + ' meal' + (nEnt === 1 ? '' : 's') + (nEnt ? ', ' + esc(amt(tot / nEnt)) + ' per meal' : '') + '.</p>' + (estPart ? '<p class="muted small">' + esc(amt(estPart)) + ' of this is estimated.</p>' : '') + '</div>';
+      return '<div class="ans"><strong>' + esc(amt(tot)) + '</strong><p>' + (lab ? esc(lab) : 'Food eaten (value)') + esc(scope) + ': ' + fr.length + ' item' + (fr.length === 1 ? '' : 's') + ' in ' + nEnt + ' meal' + (nEnt === 1 ? '' : 's') + (nEnt ? ', ' + esc(amt(tot / nEnt)) + ' per meal' : '') + '.</p>' + (estPart ? '<p class="muted small">' + esc(amt(estPart)) + ' of this is estimated.</p>' : '') + '</div>';
     }
     return unknown(raw);
   }
@@ -892,7 +890,7 @@
     var fm = foodByMonth(), now = lastMonths(1)[0], spent = fm[now] || 0;
     if (s.foodBudget > 0 && spent) {
       var pct = Math.round(spent / s.foodBudget * 100);
-      if (pct >= 100) out.push({ w: 1, h: 'Food budget exceeded', s: money(spent) + ' spent of ' + money(s.foodBudget) + ' this month (' + pct + '%)' });
+      if (pct >= 100) out.push({ w: 1, h: 'Food budget exceeded', s: money(spent) + ' of food eaten vs ' + money(s.foodBudget) + ' this month (' + pct + '%)' });
       else if (pct >= 80) out.push({ w: 1, h: 'Food budget at ' + pct + '%', s: money(spent) + ' of ' + money(s.foodBudget) + ' used this month' });
     }
     var dates = [].concat(db.movies, db.food).map(function (r) { return r.date; }).filter(function (d) { return d && d <= t; }).sort();
@@ -916,7 +914,7 @@
       }).join('') + '</ul></div>' : '<p class="empty">No custom reminders.</p>') +
       '<h3 style="margin:22px 0 10px">Automatic reminders</h3><form id="f-set" class="form card">' +
       '<label>Currency symbol<input name="currency" value="' + esc(s.currency) + '"></label>' +
-      '<label>Monthly food budget (0 = off)<input name="foodBudget" type="number" min="0" value="' + (s.foodBudget || 0) + '"></label>' +
+      '<label>Monthly food budget, by value eaten (0 = off)<input name="foodBudget" type="number" min="0" value="' + (s.foodBudget || 0) + '"></label>' +
       '<label>Social reminders start from<input name="remindersStart" type="date" value="' + esc(s.remindersStart || '') + '"></label>' +
       '<label>Nudge to log after (quiet days)<input name="quietDays" type="number" min="1" value="' + (s.quietDays || 4) + '"></label>' +
       '<div><button class="btn" type="submit">Save settings</button></div></form>' +
