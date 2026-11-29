@@ -128,3 +128,9 @@ button.x:hover { color: var(--bad); }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .filters button { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--off); color: var(--muted); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
 .filters button[aria-pressed="true"] { border-color: var(--olive); color: var(--olive-d); }
+
+/* diary */
+.dy { margin-bottom: 10px; }
+.dyline { font-family: var(--head); font-size: 17px; font-weight: 600; margin: 6px 0; }
+.dytxt { margin: 0 0 8px; white-space: pre-wrap; color: var(--muted); }
+.stars { color: #c9951b; letter-spacing: 1px; }

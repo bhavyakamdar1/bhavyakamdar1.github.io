@@ -66,6 +66,8 @@
   function guessFoodType(c) { c = String(c || '').toLowerCase(); for (var i = 0; i < FT_KEYS.length; i++) if (FT_KEYS[i][1].some(function (k) { return c.indexOf(k) >= 0; })) return FT_KEYS[i][0]; return 'Other'; }
 
   // k = key in the app, h = header in the Google Sheet / Excel, t = type (n number, date), o = dropdown options
+  var STARS = ['★', '★★', '★★★', '★★★★', '★★★★★'];
+  var BOOK_DAY = '2031-10-08';   // the new edition of the book
   var F = {
     movies: [
       { k: 'date', h: 'Date', t: 'date' }, { k: 'name', h: 'Name', req: 1 },
@@ -86,6 +88,11 @@
       { k: 'name', h: 'Name', req: 1 }, { k: 'group', h: 'Group', dl: 1 },
       { k: 'every', h: 'Meet every (days)', t: 'n', step: '1' }, { k: 'last', h: 'Last met', t: 'date' }, { k: 'notes', h: 'Note' }
     ],
+    diary: [
+      { k: 'date', h: 'Date', t: 'date', req: 1 }, { k: 'line', h: 'One line', req: 1, wide: 1 },
+      { k: 'what', h: 'What happened', ta: 1, wide: 1 }, { k: 'theme', h: 'Theme', dl: 1 },
+      { k: 'stars', h: 'Star rating', o: STARS }
+    ],
     payments: [
       { k: 'date', h: 'Date' }, { k: 'payee', h: 'Payee' }, { k: 'total', h: 'Total Spend', t: 'n' }, { k: 'for', h: 'For' }, { k: 'linkBy', h: 'Linked By' },
       { k: 'movieId', h: 'Movie ID' }, { k: 'foodId', h: 'Food ID' }, { k: 'notes', h: 'Notes' }
@@ -97,19 +104,19 @@
       { k: 'entryId', h: 'Entry ID' }, { k: 'entryTotal', h: 'Entry Total (Final)', t: 'n' }, { k: 'items', h: 'Items in Entry', t: 'n' }],
     payments: [{ k: 'legacyType', h: 'Linked Type', ro: 1 }, { k: 'legacyId', h: 'Linked ID', ro: 1 }]   // read once to carry an earlier layout over, never written
   };
-  var CATS = { movies: 'Movies', food: 'Food', social: 'Social', payments: 'Payments' };
-  var SYNCED = ['movies', 'food', 'social', 'payments'];
+  var CATS = { movies: 'Movies', food: 'Food', social: 'Social', diary: 'Diary', payments: 'Payments' };
+  var SYNCED = ['movies', 'food', 'social', 'diary', 'payments'];
 
   var db = null, key = null, salt = null, tab = 'dash', editing = {}, search = {}, showAll = {}, askLog = '', ui = { payMsg: '' };
 
   function blank() {
-    return { v: 2, movies: [], food: [], social: [], reminders: [], payments: [],
+    return { v: 2, movies: [], food: [], social: [], reminders: [], diary: [], payments: [],
       settings: { currency: '₹', foodBudget: 0, quietDays: 4, remindersStart: '', sync: { url: '', token: '' } }, meta: { dirty: false } };
   }
   function normalize(d) {
     var b = blank();
     if (!d.v || d.v < 2) { d.movies = []; d.food = []; d.social = []; d.v = 2; }   // older test layout: reloaded from the sheet
-    ['movies', 'food', 'social', 'reminders', 'payments'].forEach(function (k) { d[k] = d[k] || []; });   // additive: older vaults just gain empty lists
+    ['movies', 'food', 'social', 'reminders', 'diary', 'payments'].forEach(function (k) { d[k] = d[k] || []; });   // additive: older vaults just gain empty lists
     d.payments.forEach(migratePayment);
     d.settings = Object.assign(b.settings, d.settings || {}); d.settings.sync = Object.assign(b.settings.sync, d.settings.sync || {});
     d.meta = Object.assign(b.meta, d.meta || {});
@@ -163,7 +170,7 @@
   function queuePush() { if (!syncCfg()) return; clearTimeout(pushT); setStatus('Saving to sheet…'); pushT = setTimeout(pushNow, 1200); }
   async function pushNow() {
     try {
-      var data = { movies: db.movies, food: withDerived(), social: db.social, reminders: db.reminders, payments: db.payments };
+      var data = { movies: db.movies, food: withDerived(), social: db.social, reminders: db.reminders, diary: db.diary, payments: db.payments };
       var s = db.settings; await call('push', { data: data, settings: { currency: s.currency, foodBudget: s.foodBudget, quietDays: s.quietDays, remindersStart: s.remindersStart } });
       db.meta.dirty = false; await persist(); setStatus('Synced ' + new Date().toLocaleTimeString());
     } catch (e) { setStatus('Sheet sync failed (saved on this device, will retry): ' + e.message); }
@@ -251,6 +258,7 @@
     else if (tab === 'movies') { v.innerHTML = moviesHTML(); bindMovies(); }
     else if (tab === 'food') { v.innerHTML = foodHTML(); bindFood(); }
     else if (tab === 'social') { v.innerHTML = socialHTML(); bindSocial(); }
+    else if (tab === 'diary') { v.innerHTML = diaryHTML(); bindDiary(); }
     else if (tab === 'payments') { v.innerHTML = paymentsHTML(); bindPayments(); }
     else if (tab === 'reminders') { v.innerHTML = remindersHTML(); bindReminders(); }
     else if (tab === 'data') { v.innerHTML = dataHTML(); bindData(); }
@@ -263,7 +271,8 @@
   function fieldHTML(c, f, r) {
     var val = r[f.k] != null && r[f.k] !== '' ? r[f.k] : (f.t === 'date' && !r.id ? today() : '');
     var inp;
-    if (f.o) { var list = f.o.slice(); if (val && list.indexOf(val) < 0) list.push(val); inp = '<select name="' + f.k + '">' + options(list, val) + '</select>'; }
+    if (f.ta) inp = '<textarea name="' + f.k + '" rows="4">' + esc(val) + '</textarea>';
+    else if (f.o) { var list = f.o.slice(); if (val && list.indexOf(val) < 0) list.push(val); inp = '<select name="' + f.k + '">' + options(list, val) + '</select>'; }
     else if (f.dep) { var subs = (TAX[r.genre] || []).slice(); if (val && subs.indexOf(val) < 0) subs.push(val); inp = '<select name="' + f.k + '">' + options(subs, val) + '</select>'; }
     else inp = '<input name="' + f.k + '" type="' + (f.t === 'n' ? 'number' : f.t === 'date' ? 'date' : 'text') + '"' + (f.step ? ' step="' + f.step + '"' : '') + (f.req ? ' required' : '') + (f.dl ? ' list="' + dlId(c, f.k) + '"' : '') + ' value="' + esc(val) + '">';
     return '<label' + (f.wide ? ' class="wide"' : '') + '>' + esc(f.h) + inp + '</label>';
@@ -443,6 +452,67 @@
   function mealLabel(e) { return fmtD(e.date) + ' · ' + (e.place || 'meal') + ' · ' + e.rows.map(function (r) { return r.category; }).join(', ') + ' · ' + amt(e.total); }
   function sumBy(arr, fn) { return arr.reduce(function (a, x) { return a + fn(x); }, 0); }
 
+  // ----- Diary: one amazing thing a day, to pick the 10-15 stories for the book -----
+  function starN(r) { return String(r.stars || '').length; }
+  function diaryDone(d) { return db.diary.some(function (r) { return r.date === d; }); }
+  function diaryStreak() { var d = diaryDone(today()) ? today() : addDays(today(), -1), n = 0; while (diaryDone(d)) { n++; d = addDays(d, -1); } return n; }
+  function diaryCard(r) {
+    return '<div class="card dy"><div class="row sp"><b>' + esc(fmtD(r.date)) + '</b><span class="stars">' + esc(r.stars || '') + '</span></div>' +
+      '<div class="dyline">' + esc(r.line) + '</div>' + (r.what ? '<p class="dytxt">' + esc(r.what) + '</p>' : '') +
+      '<div class="row sp">' + (r.theme ? '<span class="badge">' + esc(r.theme) + '</span>' : '<span></span>') +
+      '<span class="act"><button class="link" data-edit="' + r.id + '">Edit</button><button class="link del" data-del="' + r.id + '">Delete</button></span></div></div>';
+  }
+  function diaryMd(rows) {
+    var out = '# Daily diary\n', yr = '';
+    rows.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (r) {
+      if (r.date.slice(0, 4) !== yr) { yr = r.date.slice(0, 4); out += '\n## ' + yr + '\n'; }
+      out += '\n### ' + fmtD(r.date) + ' ' + (r.stars || '') + (r.theme ? ' [' + r.theme + ']' : '') + '\n**' + r.line + '**\n' + (r.what ? '\n' + r.what + '\n' : '');
+    });
+    return out;
+  }
+  function diaryHTML() {
+    var ed = editing.diary && db.diary.find(function (r) { return r.id === editing.diary; }) || {};
+    var form = '<form id="f-diary" class="form card">' + F.diary.map(function (f) { return fieldHTML('diary', f, ed); }).join('') +
+      '<div class="row wide"><button class="btn" type="submit">' + (ed.id ? 'Save changes' : 'Save entry') + '</button>' + (ed.id ? '<button class="btn alt" type="button" id="cancel-diary">Cancel</button>' : '') + '</div></form>' + datalists('diary');
+    var left = Math.max(0, daysBetween(today(), BOOK_DAY)), streak = diaryStreak(), short = db.diary.filter(function (r) { return starN(r) >= 4; }).length;
+    var tiles = [['Entries', db.diary.length, diaryDone(today()) ? 'today is written' : 'today is not written yet'], ['Streak', streak + (streak === 1 ? ' day' : ' days'), 'in a row'], ['Shortlist', short, '4 and 5 star entries'], ['Days to the book', left, fmtD(BOOK_DAY)]]
+      .map(function (t) { return '<div class="card tile"><div class="k">' + t[0] + '</div><div class="v">' + t[1] + '</div><div class="s">' + t[2] + '</div></div>'; }).join('');
+    var md = today().slice(5), same = db.diary.filter(function (r) { return r.date.slice(5) === md && r.date < today(); }).sort(function (a, b) { return a.date.localeCompare(b.date); });
+    var otd = same.length ? '<div class="card"><h3>On this day</h3>' + same.map(function (r) { return '<div class="insight"><b>' + esc(r.date.slice(0, 4)) + '</b> ' + esc(r.stars || '') + ' ' + esc(r.line) + '</div>'; }).join('') + '</div>' : '';
+    var themes = uniq(db.diary.map(function (r) { return r.theme; })), minS = ui.dyMin || 0, th = ui.dyTheme || '';
+    var tools = '<div class="bar-tools row"><input type="search" id="q-diary" placeholder="Search…" value="' + esc(search.diary || '') + '">' +
+      '<select id="dy-min"><option value="0">All ratings</option>' + [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (minS === n ? ' selected' : '') + '>' + n + '★ and above</option>'; }).join('') + '</select>' +
+      '<select id="dy-theme"><option value="">All themes</option>' + themes.map(function (t) { return '<option' + (t === th ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></div>';
+    var rows = filterRows('diary', byDateDesc(db.diary)).filter(function (r) { return starN(r) >= minS && (!th || r.theme === th); }), total = rows.length; if (!showAll.diary) rows = rows.slice(0, 60);
+    var list = rows.length ? rows.map(diaryCard).join('') + (total > rows.length ? '<p><button class="ghost" id="more-diary">Show all ' + total + '</button></p>' : '') : '<p class="empty">No entries match. One amazing thing a day is all it takes.</p>';
+    return '<h2 class="h">Daily Diary <span class="muted small">one amazing thing a day</span></h2><div class="grid tiles">' + tiles + '</div>' + form + otd + tools +
+      '<div class="row" style="margin-bottom:12px"><button class="ghost" id="dy-exp">Download all (.md)</button><button class="ghost" id="dy-short">Download shortlist, 4★ and up (.md)</button></div>' + list;
+  }
+  function bindDiary() {
+    var form = $('#f-diary');
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var date = new FormData(form).get('date'), same = db.diary.filter(function (x) { return x.date === date && x.id !== editing.diary; })[0], r;
+      if (editing.diary) r = db.diary.find(function (x) { return x.id === editing.diary; });
+      else if (same) { if (!confirm('There is already an entry for ' + fmtD(date) + '. Replace it?')) return; r = same; }
+      else { r = { id: uid() }; db.diary.push(r); }
+      if (editing.diary && same) { if (!confirm('There is already an entry for ' + fmtD(date) + '. Replace it?')) return; db.diary = db.diary.filter(function (x) { return x !== same; }); }
+      readForm('diary', form, r); editing.diary = null; await save(); render();
+    });
+    var c = $('#cancel-diary'); if (c) c.onclick = function () { editing.diary = null; render(); };
+    var m = $('#more-diary'); if (m) m.onclick = function () { showAll.diary = true; render(); };
+    $('#dy-min').onchange = function (e) { ui.dyMin = +e.target.value; render(); };
+    $('#dy-theme').onchange = function (e) { ui.dyTheme = e.target.value; render(); };
+    $('#dy-exp').onclick = function () { download('daily-diary-' + today() + '.md', diaryMd(db.diary), 'text/markdown'); };
+    $('#dy-short').onclick = function () { download('diary-shortlist-' + today() + '.md', diaryMd(db.diary.filter(function (r) { return starN(r) >= 4; })), 'text/markdown'); };
+    bindSearch('diary');
+    $('#view').onclick = async function (e) {
+      var ed = e.target.dataset.edit, del = e.target.dataset.del;
+      if (ed) { editing.diary = ed; render(); window.scrollTo(0, 0); }
+      if (del && confirm('Delete this entry?')) { db.diary = db.diary.filter(function (r) { return r.id !== del; }); await save(); render(); }
+    };
+  }
+
   // ----- Payments: Total Spend, whose expense it is, and the links (Movie ID, Food ID) -----
   function minePaid(p) { return p['for'] === 'Mine' ? num(p.total) : 0; }   // money you actually paid; Food rows (value eaten) are tracked separately and never added in
   function migratePayment(p) {   // carry over the earlier layout (Linked Type + Linked ID)
@@ -570,7 +640,7 @@
     var dueHTML = list(due.slice(0, 8).map(function (x) { return [x.p.name, lastMet(x.p) ? daysAgo(lastMet(x.p)) + ' days since you met' : 'never logged']; }), 'Nobody is due.');
     var sp = spendParts(now + '-01', ymd(new Date(+now.slice(0, 4), +now.slice(5), 0)));
     var spendCard = list([['My spend (' + mlabel(now) + ')', money(sp.mine)], ['  Food (paid)', money(sp.food)], ['  Movies', money(sp.movies)], ['  Others', money(sp.others)], ['Mom', money(sp.mom)], ['Dad', money(sp.dad)], ['Others (not mine)', money(sp.othersFor)]], 'No spending yet.');
-    var ins = insights().map(function (t) { return '<div class="insight">' + esc(t) + '</div>'; }).join('') || '<p class="empty">Add more entries and insights will show up here.</p>';
+    var ins = (diaryDone(today()) ? '' : '<div class="insight">No diary entry for today yet. What was the one amazing thing?</div>') + insights().map(function (t) { return '<div class="insight">' + esc(t) + '</div>'; }).join('') || '<p class="empty">Add more entries and insights will show up here.</p>';
     var chips = ['How much did I spend on coffee this year?', 'How many movies did I watch in 2025?', 'Which friend have I not met the longest?', 'What are my top places?', 'When did I last watch a Superhero movie?'];
     var ask = '<div class="card ask"><h3>Ask your data</h3><form id="f-ask" class="row"><input id="ask-q" placeholder="e.g. how much did I spend at La Shanti in 2025?" autocomplete="off"><button class="btn" type="submit">Ask</button></form>' +
       '<div class="chips">' + chips.map(function (c) { return '<button type="button" class="chip" data-q="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div><div id="ask-out" class="ask-out">' + askLog + '</div></div>';
@@ -862,7 +932,7 @@
       var wb = XLSX.utils.book_new();
       SYNCED.forEach(function (c) {
         var cols = [{ k: 'id', h: 'ID' }].concat(F[c], X[c] || []), src = c === 'food' ? withDerived() : db[c].slice();
-        if (['movies', 'food', 'payments'].indexOf(c) >= 0) src.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+        if (['movies', 'food', 'diary', 'payments'].indexOf(c) >= 0) src.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(src.map(function (r) { var o = {}; cols.forEach(function (f) { o[f.h] = r[f.k]; }); return o; }), { header: cols.map(function (f) { return f.h; }) }), CATS[c]);
       });
       XLSX.writeFile(wb, 'life-log-' + today() + '.xlsx');
@@ -892,9 +962,9 @@
     if (f.t === 'n') return numOrBlank(v);
     return String(v).trim();
   }
-  function sig(c, r) { return (c === 'food' ? ['date', 'place', 'category', 'subcategory', 'amount'] : c === 'movies' ? ['date', 'name'] : c === 'payments' ? ['date', 'payee', 'total', 'for', 'movieId', 'foodId'] : ['name']).map(function (k) { return String(r[k]).toLowerCase(); }).join('|'); }
+  function sig(c, r) { return (c === 'food' ? ['date', 'place', 'category', 'subcategory', 'amount'] : c === 'movies' ? ['date', 'name'] : c === 'diary' ? ['date'] : c === 'payments' ? ['date', 'payee', 'total', 'for', 'movieId', 'foodId'] : ['name']).map(function (k) { return String(r[k]).toLowerCase(); }).join('|'); }
   async function importWorkbook(wb) {
-    var added = { movies: 0, food: 0, social: 0, payments: 0, places: 0 }, skipped = 0, missing = [];
+    var added = { movies: 0, food: 0, social: 0, diary: 0, payments: 0, places: 0 }, skipped = 0, missing = [];
     SYNCED.forEach(function (c) {
       var name = wb.SheetNames.filter(function (n) { return n.toLowerCase().trim() === CATS[c].toLowerCase(); })[0];
       if (!name) { if (['movies', 'food', 'social'].indexOf(c) >= 0) missing.push(CATS[c]); return; }
@@ -914,7 +984,7 @@
     });
     if (added.social && !db.settings.remindersStart) db.settings.remindersStart = addDays(today(), 1);
     await save(); render();
-    alert('Added ' + added.movies + ' movies/shows, ' + added.food + ' food items, ' + added.social + ' people' + (added.payments ? ', ' + added.payments + ' payments' : '') + (skipped ? ' (' + skipped + ' already here, skipped)' : '') + '.' + (missing.length ? '\nNo sheet named: ' + missing.join(', ') + '.' : '') + (added.social ? '\nSocial reminders start tomorrow (change in Reminders).' : ''));
+    alert('Added ' + added.movies + ' movies/shows, ' + added.food + ' food items, ' + added.social + ' people' + (added.diary ? ', ' + added.diary + ' diary entries' : '') + (added.payments ? ', ' + added.payments + ' payments' : '') + (skipped ? ' (' + skipped + ' already here, skipped)' : '') + '.' + (missing.length ? '\nNo sheet named: ' + missing.join(', ') + '.' : '') + (added.social ? '\nSocial reminders start tomorrow (change in Reminders).' : ''));
   }
 
   initLock();
