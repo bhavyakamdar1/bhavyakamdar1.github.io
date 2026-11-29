@@ -536,7 +536,7 @@
     var mov = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy === 'Movies'; }), function (p) { return num(p.total); });
     var oth = sumBy(pays.filter(function (p) { return p['for'] === 'Mine' && p.linkBy !== 'Movies'; }), function (p) { return num(p.total); });   // anything not tied to a movie, old Food-linked rows included
     var who = function (w) { return sumBy(pays.filter(function (p) { return p['for'] === w; }), function (p) { return num(p.total); }); };
-    return { food: food, movies: mov, others: oth, mine: mov + oth, mom: who('Mom'), dad: who('Dad'), othersFor: who('Others'), payTotal: sumBy(pays, function (p) { return num(p.total); }) };
+    return { movies: mov, others: oth, mine: mov + oth, mom: who('Mom'), dad: who('Dad'), othersFor: who('Others'), payTotal: sumBy(pays, function (p) { return num(p.total); }) };
   }
   function paymentsHTML() {
     var ed = editing.payments && db.payments.filter(function (p) { return p.id === editing.payments; })[0] || null, sp = spendParts();
