@@ -19,7 +19,7 @@ const SPEAKING_EVENTS = [
       {
         image: { src: "../assets/images/speaking/the-edge-2026.webp", pos: "50% 0%" },
         excerpt: "Excited to share that I\u2019ve been invited to be a Judge for THE EDGE 2026, jointly organised by Rising Youth Network and SKIPS University\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_theedge2026-ryn-skipsuniversity-share-7510941806772146176-1dv9/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_theedge2026-ryn-skipsuniversity-share-7510941806772146176-1dv9/",
       },
       {
         images: [
@@ -28,7 +28,7 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/the-edge-2026-hall.webp", pos: "50% 45%" },
         ],
         excerpt: "Financial statements don\u2019t just present numbers. They tell stories. The real skill lies in reading them right\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_financekafunda-theedge-financialanalysis-share-7517834398726070272-OpzU/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_financekafunda-theedge-financialanalysis-share-7517834398726070272-OpzU/",
       },
     ],
   },
@@ -42,7 +42,7 @@ const SPEAKING_EVENTS = [
       {
         image: { src: "../assets/images/speaking/managenious-2026.webp", pos: "50% 50%" },
         excerpt: "Excited and grateful to be invited as a Judge for the Freshers\u2019 Idea Hunt at ManaGenious Conclave 2026\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_managenious2026-glsuniversity-facultyofcommerce-share-7487752434484936705-obWu/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_managenious2026-glsuniversity-facultyofcommerce-share-7487752434484936705-obWu/",
       },
       {
         images: [
@@ -50,7 +50,7 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/managenious-2026-group.webp", pos: "50% 50%" },
         ],
         excerpt: "From Building the Product to Selling the Product. It was a pleasure to be invited as a Judge for the Fresher\u2019s Idea Hunt\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_managenious2026-fresherideahunt-glsuniversity-share-7502603288115113984-3OHW/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_managenious2026-fresherideahunt-glsuniversity-share-7502603288115113984-3OHW/",
       },
     ],
   },
@@ -65,7 +65,7 @@ const SPEAKING_EVENTS = [
       {
         image: { src: "../assets/images/speaking/finxplore-2026.webp", pos: "50% 80%" },
         excerpt: "\u201cWill AI take away my Finance Job?\u201d A question driven by fear, curiosity, and a rapidly changing reality\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_aiinfinance-futureready-careers-share-7443526016519757824-t0xt/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_aiinfinance-futureready-careers-share-7443526016519757824-t0xt/",
       },
       {
         images: [
@@ -74,18 +74,18 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/finxplore-2026-plaque.webp", pos: "50% 45%" },
         ],
         excerpt: "If you think AI will replace you, you\u2019re asking the wrong question\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_ai-finance-finxplore2026-ugcPost-7444975186501586944-Aj8A/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_ai-finance-finxplore2026-ugcPost-7444975186501586944-Aj8A/",
       },
       {
         image: { src: "../assets/images/speaking/finxplore-2026-speaking.webp", pos: "52% 62%" },
         questions: [
           {
             text: "Will unequal access to AI tools widen the investing gap between retail and institutions?",
-            link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_will-unequal-access-to-ai-tools-widen-the-ugcPost-7448291930267897857-w6dm/",
+            link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_will-unequal-access-to-ai-tools-widen-the-ugcPost-7448291930267897857-w6dm/",
           },
           {
             text: "Should students consider entrepreneurship in the AI-finance space?",
-            link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_should-students-consider-entrepreneurship-share-7451865488344739840-J0sR/",
+            link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_should-students-consider-entrepreneurship-share-7451865488344739840-J0sR/",
           },
         ],
       },
@@ -101,7 +101,7 @@ const SPEAKING_EVENTS = [
       {
         image: { src: "../assets/images/speaking/capital-conclave-2026.webp", pos: "50% 8%" },
         excerpt: "Grateful for the opportunity to serve as a Judge at The Budget\u2019s Chanakya\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_grateful-for-the-opportunity-to-serve-as-ugcPost-7427574143547691008-mqj9/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_grateful-for-the-opportunity-to-serve-as-ugcPost-7427574143547691008-mqj9/",
       },
       {
         images: [
@@ -110,7 +110,7 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/capital-conclave-team.webp", pos: "50% 62%" },
         ],
         excerpt: "Where Policy Met Young Perspectives: Inside The Budget\u2019s Chanakya organised by FOC, GLS\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_budgetschanakya-unionbudget2026-budgetanalysis-ugcPost-7432306813859024898-k1fD/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_budgetschanakya-unionbudget2026-budgetanalysis-ugcPost-7432306813859024898-k1fD/",
       },
     ],
   },
@@ -128,7 +128,7 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/shikhar-2026-logo.webp", pos: "50% 50%" },
         ],
         excerpt: "Thrilled to share that I have been invited by H. L. College of Commerce (Autonomous)\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_hlcollegeofcommerce-shikhar2026-mun-ugcPost-7422144519313403904-jFZj/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_hlcollegeofcommerce-shikhar2026-mun-ugcPost-7422144519313403904-jFZj/",
       },
       {
         images: [
@@ -137,7 +137,7 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/shikhar-2026-team.webp", pos: "50% 40%" },
         ],
         excerpt: "It's a Wrap for Shikhar 2026 (HLCC MUN). Thank you to H. L. College of Commerce\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_hlcollegeofcommerce-shikhar2026-hlccmun-ugcPost-7425043826228137985-GXu2/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_hlcollegeofcommerce-shikhar2026-hlccmun-ugcPost-7425043826228137985-GXu2/",
       },
       {
         images: [
@@ -146,7 +146,7 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/shikhar-2026-debate.webp", pos: "50% 40%" },
         ],
         excerpt: "When Digital Payments Fail: Policy Thinking at SHIKHAR 2026\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_hlcollegeofcommerce-shikhar2026-hlccmun-ugcPost-7426871148832813056-Dxpt/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_hlcollegeofcommerce-shikhar2026-hlccmun-ugcPost-7426871148832813056-Dxpt/",
       },
     ],
   },
@@ -164,7 +164,7 @@ const SPEAKING_EVENTS = [
           { src: "../assets/images/speaking/ai-in-practice-stage.webp", pos: "88% 50%" },
         ],
         excerpt: "An insightful conference on \u201cAI in Practice: Transforming CA Offices through Smart Automation\u201d was held at ICAI Ahmedabad Branch\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_icai-ahmedabadbranch-artificialintelligence-ugcPost-7392503511592345600-T4Vx/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_icai-ahmedabadbranch-artificialintelligence-ugcPost-7392503511592345600-T4Vx/",
       },
     ],
   },
@@ -182,7 +182,7 @@ const SPEAKING_EVENTS = [
           "../assets/images/speaking/kelavani-mandal-hall.webp",
         ],
         excerpt: "It was an honour to be invited as a Guest Speaker at G.D. Modi Vidya Sankul, as part of the Non-Teaching Staff Training Programme\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_it-was-an-honour-to-be-invited-as-a-guest-ugcPost-7391146336634601472-p7TV/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_it-was-an-honour-to-be-invited-as-a-guest-ugcPost-7391146336634601472-p7TV/",
       },
     ],
   },
@@ -196,7 +196,7 @@ const SPEAKING_EVENTS = [
       {
         image: "../assets/images/speaking/explorer-2025.webp",
         excerpt: "Life comes full circle. Years ago, I walked through the corridors of the Faculty of Commerce, GLS University as a student\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_life-comes-full-circle-years-ago-i-share-7369278045666357251-veA1/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_life-comes-full-circle-years-ago-i-share-7369278045666357251-veA1/",
       },
       {
         images: [
@@ -205,7 +205,7 @@ const SPEAKING_EVENTS = [
           "../assets/images/speaking/explorer-2025-plaque.webp",
         ],
         excerpt: "Grateful and inspired. It has been a wonderful 3 day experience at Explorer 2025: A National Level FinTech Business Conclave\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_grateful-and-inspired-it-has-been-a-ugcPost-7371059639016214529-mfZS/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_grateful-and-inspired-it-has-been-a-ugcPost-7371059639016214529-mfZS/",
       },
       {
         images: [
@@ -214,7 +214,7 @@ const SPEAKING_EVENTS = [
           "../assets/images/speaking/explorer-2025-boardroom-round.webp",
         ],
         excerpt: "The curtains have closed on Explorer 2025: A National Level FinTech Business Conclave, and this is how THE BOARDROOM event went over the 3 Days\u2026",
-        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194_the-curtains-have-closed-on-explorer-2025-ugcPost-7373946116045889536-Yc9f/",
+        link: "https://www.linkedin.com/posts/ca-bhavya-kamdar-687723194_the-curtains-have-closed-on-explorer-2025-ugcPost-7373946116045889536-Yc9f/",
       },
     ],
   },
@@ -227,7 +227,7 @@ const LI_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.98 3.5a
   if (!list) return;
 
   if (!SPEAKING_EVENTS.length) {
-    list.innerHTML = '<p class="speaking-empty">Engagements are being added. Meanwhile, see recent talks on <a href="https://www.linkedin.com/in/ca-bhavya-kamdar-%F0%9F%8E%B2-687723194" target="_blank" rel="noopener">LinkedIn</a>.</p>';
+    list.innerHTML = '<p class="speaking-empty">Engagements are being added. Meanwhile, see recent talks on <a href="https://www.linkedin.com/in/ca-bhavya-kamdar-687723194" target="_blank" rel="noopener">LinkedIn</a>.</p>';
     return;
   }
 
